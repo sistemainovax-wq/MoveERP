@@ -4,8 +4,6 @@ import helmet from 'helmet';
 import cors from 'cors';
 import compression from 'compression';
 import rateLimit from 'express-rate-limit';
-import mongoSanitize from 'express-mongo-sanitize';
-import xssClean from 'xss-clean';
 import hpp from 'hpp';
 
 import type { Env } from '../config/env';
@@ -82,10 +80,44 @@ const parseCorsOrigin = (env: SecurityEnvConfig): CorsOrigin => {
   }
 
   if (rawOrigins.length === 1 && rawOrigins[0] === '*') {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('CORS_ORIGIN não pode ser "*" em produção. Liste as origens explicitamente.');
+    }
     return true;
   }
 
   return rawOrigins;
+};
+
+const sanitizeString = (value: string): string =>
+  value
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/javascript:/gi, '')
+    .replace(/\u0000/g, '');
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  Object.prototype.toString.call(value) === '[object Object]';
+
+const sanitizeValue = (input: unknown): unknown => {
+  if (typeof input === 'string') {
+    return sanitizeString(input);
+  }
+
+  if (Array.isArray(input)) {
+    return input.map(sanitizeValue);
+  }
+
+  if (isPlainObject(input)) {
+    const result: Record<string, unknown> = {};
+    Object.entries(input).forEach(([key, value]) => {
+      const safeKey = key.replace(/\$/g, '_').replace(/\./g, '_');
+      result[safeKey] = sanitizeValue(value);
+    });
+    return result;
+  }
+
+  return input;
 };
 
 export const createSecurityMiddleware = (
@@ -147,9 +179,22 @@ export const createSecurityMiddleware = (
   globalMiddlewares.push(
     express.json({ limit: jsonLimit }),
     express.urlencoded({ extended: true, limit: urlencodedLimit }),
-    mongoSanitize({ replaceWith: '_' }) as unknown as RequestHandler,
-    xssClean(),
-    hpp()
+    hpp(),
+    (req, _res, next) => {
+      if (req.body && typeof req.body === 'object') {
+        req.body = sanitizeValue(req.body) as typeof req.body;
+      }
+
+      if (req.query && typeof req.query === 'object') {
+        req.query = sanitizeValue(req.query) as typeof req.query;
+      }
+
+      if (req.params && typeof req.params === 'object') {
+        req.params = sanitizeValue(req.params) as typeof req.params;
+      }
+
+      next();
+    }
   );
 
   if (options.enforceJsonContentType !== false) {
