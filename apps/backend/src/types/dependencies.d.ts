@@ -1,6 +1,4 @@
 declare module 'winston-daily-rotate-file';
-declare module 'xss-clean';
-declare module 'express-mongo-sanitize';
 
 declare module 'ioredis' {
   export default class Redis {
