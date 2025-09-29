@@ -7,3 +7,6 @@ CREATE INDEX IF NOT EXISTS idx_participacoes_projeto_ativo_status
 
 CREATE INDEX IF NOT EXISTS idx_participacoes_status_data
   ON participacoes (status, data_inscricao);
+
+CREATE INDEX IF NOT EXISTS idx_participacoes_beneficiaria_projeto_status
+  ON participacoes (beneficiaria_id, projeto_id, ativo, status, data_inscricao DESC);
