@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   listarParticipacoes,
+  listarParticipacoesPorProjeto,
   criarParticipacao,
   atualizarParticipacao,
   excluirParticipacao,
@@ -22,6 +23,8 @@ router.use(authenticateToken);
 
 // Listar participações com filtros
 router.get('/', catchAsync(listarParticipacoes));
+
+router.get('/projeto/:projetoId', catchAsync(listarParticipacoesPorProjeto));
 
 // Criar nova participação
 router.post('/', validateRequest(createParticipacaoSchema), catchAsync(criarParticipacao));

@@ -1,0 +1,12 @@
+# Build outputs
+/dist
+/dist-ssr
+/node_modules
+/coverage
+/playwright-report
+/test-results
+
+# Generated assets
+public/**/*.json
+public/**/*.png
+public/**/*.svg

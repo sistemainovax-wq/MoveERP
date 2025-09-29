@@ -30,6 +30,7 @@ export interface RefreshSessionResponse {
     id: number;
     email?: string;
     role: string;
+    permissions?: string[];
   };
 }
 

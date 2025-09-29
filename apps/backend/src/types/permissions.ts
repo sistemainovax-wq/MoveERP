@@ -24,6 +24,11 @@ export enum PERMISSIONS {
   UPDATE_USERS = 'usuarios.editar',
   DELETE_USERS = 'usuarios.excluir',
   
+  READ_FEED = 'feed.ler',
+  CREATE_FEED = 'feed.criar',
+  INTERACT_FEED = 'feed.interagir',
+  MODERATE_FEED = 'feed.moderar',
+  
   READ_RELATORIOS = 'relatorios.ler',
   EXPORT_RELATORIOS = 'relatorios.exportar',
   

@@ -91,6 +91,38 @@ export const listarParticipacoes = async (req: CustomRequest & Request, res: Cus
   }
 };
 
+export const listarParticipacoesPorProjeto = async (
+  req: CustomRequest & Request,
+  res: CustomResponse,
+  next?: NextFunction
+) => {
+  try {
+    const { projetoId } = req.params as { projetoId?: string };
+    if (!projetoId) {
+      return res.status(400).json({ error: 'projetoId é obrigatório' });
+    }
+
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 10);
+
+    const projetoIdNumber = Number(projetoId);
+    if (Number.isNaN(projetoIdNumber)) {
+      return res.status(400).json({ error: 'projetoId inválido' });
+    }
+
+    const result = await participacaoService.listarParticipacoes({
+      page,
+      limit,
+      projeto_id: projetoIdNumber
+    });
+
+    return res.json(result);
+  } catch (error) {
+    loggerService.error('Erro ao listar participações por projeto', { error });
+    return handleControllerError(error, res, next, 'Erro ao buscar participações do projeto');
+  }
+};
+
 export const criarParticipacao = async (req: CustomRequest & Request, res: CustomResponse, next?: NextFunction) => {
   try {
     const participacao = await participacaoService.criarParticipacao(req.body);

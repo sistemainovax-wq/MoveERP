@@ -1,15 +1,15 @@
 import express from 'express';
 import request from 'supertest';
 
-import { setupSecurity } from '../config/security';
+import { applySecurityMiddleware } from '../middleware/security.middleware';
 
-describe('setupSecurity', () => {
+describe('security middleware', () => {
   const createApp = () => {
     const testApp = express();
     testApp.use(express.json());
     testApp.use(express.urlencoded({ extended: true }));
 
-    setupSecurity(testApp);
+    applySecurityMiddleware(testApp);
 
     testApp.get('/ping', (_req, res) => {
       res.status(200).json({ ok: true });
@@ -45,6 +45,6 @@ describe('setupSecurity', () => {
 
     expect(response.status).toBe(200);
     expect(response.body.body.name).not.toContain('<script>');
-    expect(response.body.body.attack).toEqual({});
+    expect(Object.keys(response.body.body.attack || {})).not.toContain('$set');
   });
 });

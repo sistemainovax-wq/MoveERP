@@ -18,7 +18,6 @@
     "src/services/reportsService.ts",
     "src/services/EmailService.ts",
     "src/types/report.ts",
-    "src/config/security.ts",
     "src/config/upload.ts"
   ],
   "include": [

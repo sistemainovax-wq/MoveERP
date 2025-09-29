@@ -141,6 +141,15 @@ class InMemoryRedis {
     return [nextCursor, filtered.slice(start, end)];
   }
 
+  async scan(cursor: string, _mode: string, pattern: string, _countLabel?: string, _count?: number): Promise<[string, string[]]> {
+    // Simplified scan implementation para ambiente local/testes
+    const keys = await this.keys(pattern);
+    if (cursor === '0') {
+      return ['0', keys];
+    }
+    return ['0', []];
+  }
+
   async incr(key: string): Promise<number> {
     const cur = Number((await this.get(key)) || '0');
     const next = cur + 1;

@@ -43,6 +43,7 @@ export interface SecurityMiddlewareOptions {
   rateLimitMessage?: string;
   rateLimitPath?: string;
   skipRateLimit?: boolean;
+  enforceJsonContentType?: boolean;
 }
 
 export interface SecurityMiddlewareBundle {
@@ -125,13 +126,55 @@ export const createSecurityMiddleware = (
   const globalMiddlewares: RequestHandler[] = [
     helmet(),
     compression(),
-    cors(corsOptions),
+    cors(corsOptions)
+  ];
+
+  // Bloquear origens fora da whitelist quando origin é estático
+  if (Array.isArray(corsOptions.origin)) {
+    const allowedOrigins = new Set(
+      corsOptions.origin
+        .filter((origin): origin is string => typeof origin === 'string')
+    );
+    globalMiddlewares.push((req, res, next) => {
+      const origin = req.get('origin');
+      if (origin && allowedOrigins.size > 0 && !allowedOrigins.has(origin)) {
+        return res.status(403).json({ error: 'Origem não permitida' });
+      }
+      return next();
+    });
+  }
+
+  globalMiddlewares.push(
     express.json({ limit: jsonLimit }),
     express.urlencoded({ extended: true, limit: urlencodedLimit }),
     mongoSanitize({ replaceWith: '_' }) as unknown as RequestHandler,
     xssClean(),
     hpp()
-  ];
+  );
+
+  if (options.enforceJsonContentType !== false) {
+    globalMiddlewares.push((req, res, next) => {
+      const method = req.method?.toUpperCase();
+      if (!method || !['POST', 'PUT', 'PATCH'].includes(method)) {
+        return next();
+      }
+
+      const contentType = req.headers['content-type'];
+      if (!contentType) {
+        return res.status(415).json({ error: 'Content-Type deve ser application/json' });
+      }
+
+      if (contentType.includes('multipart/form-data')) {
+        return next();
+      }
+
+      if (!contentType.includes('application/json')) {
+        return res.status(415).json({ error: 'Content-Type deve ser application/json' });
+      }
+
+      return next();
+    });
+  }
 
   const rateLimitMiddleware = rateLimit({
     windowMs: options.rateLimitWindowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS,
@@ -173,4 +216,3 @@ export const applySecurityMiddleware = (
 };
 
 export default applySecurityMiddleware;
-

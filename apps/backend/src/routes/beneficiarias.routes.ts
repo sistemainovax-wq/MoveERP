@@ -21,6 +21,7 @@ import { ZodError } from 'zod';
 import { redis } from '../lib/redis';
 import { uploadSingle, UPLOAD_DIR } from '../middleware/upload';
 import type { BeneficiariaDetalhada } from '../types/beneficiarias';
+import { mapBeneficiariaDetalhada, mapBeneficiariaListItem } from '../mappers/beneficiaria.mapper';
 
 // Interface para requisições autenticadas com parâmetros e corpo
 type ExtendedRequest = Request;
@@ -31,51 +32,6 @@ const beneficiariasService = new BeneficiariasService(pool, redis);
 const uploadFotoMiddleware = (fieldName: string): RequestHandler => (
   uploadSingle(fieldName) as unknown as RequestHandler
 );
-
-const formatBeneficiariaDetalhadaResponse = (
-  beneficiaria: BeneficiariaDetalhada
-): BeneficiariaDetalhada => {
-  const base = formatObjectDates(
-    beneficiaria as unknown as Record<string, unknown>,
-    ['data_nascimento', 'rg_data_emissao', 'created_at', 'updated_at', 'arquivada_em'] as any
-  ) as unknown as BeneficiariaDetalhada;
-
-  const familiaresFormatados =
-    base.familiares?.map((familiar) =>
-      formatObjectDates(familiar as unknown as Record<string, unknown>, ['data_nascimento', 'created_at'] as any)
-    ) ?? [];
-
-  const dependentesFormatados =
-    base.dependentes?.map((dependente) =>
-      formatObjectDates(
-        dependente as unknown as Record<string, unknown>,
-        ['data_nascimento', 'created_at', 'updated_at'] as any
-      )
-    ) ?? [];
-
-  const historicoFormatado =
-    base.historico_atendimentos?.map((atendimento) =>
-      formatObjectDates(
-        atendimento as unknown as Record<string, unknown>,
-        ['data', 'created_at', 'updated_at'] as any
-      )
-    ) ?? [];
-
-  const infoSocio = base.info_socioeconomica
-    ? formatObjectDates(
-        base.info_socioeconomica as unknown as Record<string, unknown>,
-        ['created_at', 'updated_at'] as any
-      )
-    : null;
-
-  return {
-    ...base,
-    familiares: familiaresFormatados as any,
-    dependentes: dependentesFormatados as any,
-    historico_atendimentos: historicoFormatado as any,
-    info_socioeconomica: infoSocio as any
-  };
-};
 
 // GET / - Listar beneficiárias (paginado)
 router.get(
@@ -117,12 +73,7 @@ router.get(
         filtros: Object.keys(filtros).length > 0 ? filtros : undefined,
       });
 
-      const items = result.data.map((beneficiaria) =>
-        formatObjectDates(
-          beneficiaria as unknown as Record<string, unknown>,
-          ['data_nascimento', 'created_at', 'updated_at'] as any
-        )
-      );
+      const items = result.data.map(mapBeneficiariaListItem);
 
       res.json(
         successResponse({
@@ -154,9 +105,7 @@ router.get(
       const { id } = req.params;
       const beneficiaria = await beneficiariasService.getDetalhes(Number(id));
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
-
-      res.json(successResponse(beneficiariaFormatada));
+      res.json(successResponse(mapBeneficiariaDetalhada(beneficiaria)));
       return;
     } catch (error) {
       if (error instanceof AppError) {
@@ -267,7 +216,7 @@ router.post(
         skipValidation: true
       });
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
+      const beneficiariaFormatada = mapBeneficiariaDetalhada(beneficiaria);
 
       loggerService.audit('BENEFICIARIA_CREATED', (req as any).user?.id, {
         beneficiaria_id: beneficiaria.id
@@ -321,7 +270,7 @@ router.put(
         { skipValidation: true }
       );
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
+      const beneficiariaFormatada = mapBeneficiariaDetalhada(beneficiaria);
 
       loggerService.audit('BENEFICIARIA_UPDATED', (req as any).user?.id, {
         beneficiaria_id: id,
@@ -403,7 +352,7 @@ router.put(
         payload: req.body
       });
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
+      const beneficiariaFormatada = mapBeneficiariaDetalhada(beneficiaria);
       res.json(successResponse(beneficiariaFormatada));
       return;
     } catch (error) {
@@ -448,7 +397,7 @@ router.post(
         dependente: req.body?.nome_completo
       });
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
+      const beneficiariaFormatada = mapBeneficiariaDetalhada(beneficiaria);
       res.status(201).json(successResponse(beneficiariaFormatada));
       return;
     } catch (error) {
@@ -522,7 +471,7 @@ router.post(
         tipo: req.body?.tipo
       });
 
-      const beneficiariaFormatada = formatBeneficiariaDetalhadaResponse(beneficiaria);
+      const beneficiariaFormatada = mapBeneficiariaDetalhada(beneficiaria);
       res.status(201).json(successResponse(beneficiariaFormatada));
       return;
     } catch (error) {

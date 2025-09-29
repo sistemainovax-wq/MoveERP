@@ -1,6 +1,6 @@
 import { Router, Request, Response, type RequestHandler } from 'express';
 import { redis } from '../lib/redis';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, AuthenticatedRequest, authorize } from '../middleware/auth';
 import { successResponse, errorResponse } from '../utils/responseFormatter';
 import { uploadSingle, UPLOAD_DIR } from '../middleware/upload';
 import { FeedService } from '../services/feed.service';
@@ -26,6 +26,7 @@ const uploadImageMiddleware = (fieldName: string): RequestHandler => (
 router.post(
   '/upload-image',
   authenticateToken,
+  authorize('feed.criar'),
   uploadImageMiddleware('image'),
   catchAsync(async (req: ExtendedRequest, res: Response) => {
     try {
@@ -47,6 +48,7 @@ router.post(
 router.get(
   '/images/:filename',
   authenticateToken,
+  authorize('feed.ler'),
   catchAsync(async (req: ExtendedRequest, res: Response) => {
     try {
       const { filename } = req.params as any;
@@ -91,6 +93,7 @@ router.get(
 router.get(
   '/',
   authenticateToken,
+  authorize('feed.ler'),
   validateRequest(z.object({
     query: z.object({
       limit: z.coerce.number().min(1).max(100).optional(),
@@ -121,6 +124,7 @@ router.get(
 router.get(
   '/:id',
   authenticateToken,
+  authorize('feed.ler'),
   validateRequest(z.object({ params: z.object({ id: z.coerce.number() }), query: z.any().optional(), body: z.any().optional() })),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
@@ -139,6 +143,7 @@ router.get(
 router.post(
   '/',
   authenticateToken,
+  authorize('feed.criar'),
   validateRequest(z.object({
     body: z.object({
       tipo: z.enum(['anuncio','evento','noticia','conquista']),
@@ -177,6 +182,7 @@ router.post(
 router.post(
   '/:id/curtir',
   authenticateToken,
+  authorize('feed.interagir'),
   validateRequest(z.object({ params: z.object({ id: z.coerce.number() }), query: z.any().optional(), body: z.any().optional() })),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
@@ -196,6 +202,7 @@ router.post(
 router.post(
   '/:id/compartilhar',
   authenticateToken,
+  authorize('feed.interagir'),
   validateRequest(z.object({ params: z.object({ id: z.coerce.number() }), query: z.any().optional(), body: z.any().optional() })),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
@@ -215,6 +222,7 @@ router.post(
 router.get(
   '/stats/summary',
   authenticateToken,
+  authorize('feed.ler'),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
       const stats = await feedService.getFeedStats();
@@ -230,6 +238,7 @@ router.get(
 router.get(
   '/:postId/comentarios',
   authenticateToken,
+  authorize('feed.ler'),
   validateRequest(z.object({
     params: z.object({ postId: z.coerce.number() }),
     query: z.object({ limit: z.coerce.number().min(1).max(100).optional(), page: z.coerce.number().min(1).optional() }).passthrough(),
@@ -253,6 +262,7 @@ router.get(
 router.post(
   '/:postId/comentarios',
   authenticateToken,
+  authorize('feed.interagir'),
   validateRequest(z.object({ params: z.object({ postId: z.coerce.number() }), body: z.object({ conteudo: z.string().min(1).max(1000) }) })),
   catchAsync(async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -283,6 +293,7 @@ router.post(
 router.put(
   '/comentarios/:id',
   authenticateToken,
+  authorize('feed.interagir'),
   validateRequest(z.object({ params: z.object({ id: z.coerce.number() }), body: z.object({ conteudo: z.string().min(1).max(1000) }) })),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
@@ -306,6 +317,7 @@ router.put(
 router.delete(
   '/comentarios/:id',
   authenticateToken,
+  authorize('feed.interagir'),
   catchAsync(async (req: AuthenticatedRequest, res: Response): Promise<Response> => {
     try {
       const { id } = req.params as any;
@@ -324,6 +336,7 @@ router.delete(
 router.delete(
   '/:id',
   authenticateToken,
+  authorize('feed.moderar'),
   validateRequest(z.object({ params: z.object({ id: z.coerce.number() }) })),
   catchAsync(async (req: AuthenticatedRequest, res: Response) => {
     try {
@@ -341,6 +354,7 @@ router.delete(
 router.put(
   '/:id',
   authenticateToken,
+  authorize('feed.moderar'),
   validateRequest(z.object({
     params: z.object({ id: z.coerce.number() }),
     body: z.object({

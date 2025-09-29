@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { loggerService } from '../services/logger';
 import { cacheService } from './cache.service';
+import { ValidationError } from '../utils';
 import {
   Oficina,
   CreateOficinaDTO,
@@ -578,6 +579,75 @@ export class OficinaService {
     } catch (error) {
       loggerService.error('Erro ao excluir oficina:', { error });
       throw error;
+    }
+  }
+
+  async registrarPresenca(
+    id: number,
+    beneficiariaId: number,
+    presente: boolean,
+    observacoes?: string,
+    dataEncontro?: string | Date
+  ) {
+    const client = await this.pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const encontro = dataEncontro ? new Date(dataEncontro) : new Date();
+      if (Number.isNaN(encontro.getTime())) {
+        throw new ValidationError('Data do encontro inválida');
+      }
+
+      const dataEncontroIso = encontro.toISOString().slice(0, 10);
+      const dataRegistro = new Date();
+
+      const existing = await client.query(
+        'SELECT id FROM oficina_presencas WHERE oficina_id = $1 AND beneficiaria_id = $2 AND data_encontro = $3',
+        [id, beneficiariaId, dataEncontroIso]
+      );
+
+      let result;
+      if (existing.rows.length > 0) {
+        result = await client.query(
+          `UPDATE oficina_presencas
+             SET presente = $4,
+                 observacoes = $5,
+                 data_registro = $6
+           WHERE oficina_id = $1
+             AND beneficiaria_id = $2
+             AND data_encontro = $3
+           RETURNING *`,
+          [id, beneficiariaId, dataEncontroIso, presente, observacoes ?? null, dataRegistro]
+        );
+      } else {
+        result = await client.query(
+          `INSERT INTO oficina_presencas (oficina_id, beneficiaria_id, presente, observacoes, data_registro, data_encontro)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           RETURNING *`,
+          [id, beneficiariaId, presente, observacoes ?? null, dataRegistro, dataEncontroIso]
+        );
+      }
+
+      await client.query('COMMIT');
+
+      await this.invalidateCache([
+        `detail:${id}`,
+        `participantes:${id}`,
+        `presencas:${id}*`,
+        'list:*'
+      ]);
+
+      return formatObjectDates(result.rows[0], ['data_registro', 'data_encontro']);
+    } catch (error) {
+      await client.query('ROLLBACK');
+      loggerService.error('Erro ao registrar presença', { error });
+      if (error instanceof ValidationError) {
+        throw error;
+      }
+      throw new Error('Erro ao registrar presença');
+    } finally {
+      client.release();
     }
   }
 

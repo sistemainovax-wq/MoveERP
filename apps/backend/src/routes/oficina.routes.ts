@@ -4,7 +4,6 @@ import { authenticateToken, requireGestor, authorize } from '../middleware/auth'
 import { successResponse, errorResponse } from '../utils/responseFormatter';
 import { oficinaFilterSchema, createOficinaSchema, updateOficinaSchema } from '../validators/oficina.validator';
 import { pool } from '../config/database';
-import { OficinaRepository } from '../repositories/OficinaRepository';
 import PDFDocument = require('pdfkit');
 import ExcelJS = require('exceljs');
 import { catchAsync } from '../middleware/errorHandler';
@@ -13,9 +12,9 @@ const router = express.Router();
 
 import { redis } from '../lib/redis';
 import { loggerService } from '../services/logger';
+import { ValidationError } from '../utils';
 
 const oficinaService = new OficinaService(pool, redis);
-const oficinaRepository = new OficinaRepository();
 
 // Aplicar autenticação a todas as rotas
 router.use(authenticateToken);
@@ -389,7 +388,7 @@ router.post('/:id/presencas', authenticateToken, authorize('oficinas.presencas.r
       dataEncontro = parsed;
     }
 
-    const registro = await oficinaRepository.registrarPresenca(
+    const registro = await oficinaService.registrarPresenca(
       oficinaId,
       Number(beneficiaria_id),
       !!presente,
@@ -401,6 +400,10 @@ router.post('/:id/presencas', authenticateToken, authorize('oficinas.presencas.r
     return;
   } catch (error: any) {
     loggerService.error('Registrar presença error:', error);
+    if (error instanceof ValidationError) {
+      res.status(400).json(errorResponse(error.message));
+      return;
+    }
     res.status(500).json(errorResponse('Erro ao registrar presença'));
     return;
   }

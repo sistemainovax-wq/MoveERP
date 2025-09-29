@@ -1,20 +1,45 @@
-import { ReactNode } from 'react';
-import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { ReactNode, useEffect } from 'react';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 
 interface ProtectedRouteProps {
   children: ReactNode;
   adminOnly?: boolean;
+  permissions?: string[];
+  fallback?: ReactNode;
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   children,
-  adminOnly = false
+  adminOnly = false,
+  permissions,
+  fallback,
 }) => {
   const { user, loading, isAdmin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const hasRequiredPermissions = !adminOnly || isAdmin;
+
+  const hasRequiredPermissions =
+    !permissions ||
+    (Array.isArray(user?.permissions) &&
+      permissions.every((perm) => user?.permissions?.includes(perm)));
+
+  useEffect(() => {
+    if (!loading) {
+      if (user) {
+        if (adminOnly && !isAdmin) {
+          console.log('ProtectedRoute: Usuário sem privilégios de admin');
+          navigate('/', { replace: true });
+        }
+        if (permissions && !hasRequiredPermissions) {
+          navigate('/', { replace: true });
+        }
+      } else {
+        // Não autenticado: não redireciona automaticamente. Exibimos CTA de login.
+        // Isso evita flakiness nos testes E2E no carregamento inicial.
+      }
+    }
+  }, [loading, user, adminOnly, navigate, location, isAdmin, permissions, hasRequiredPermissions]);
 
   // Show loading state while checking authentication
   if (loading) {
@@ -48,14 +73,15 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
+  if (adminOnly && !isAdmin) {
+    return <Navigate to="/" replace state={{ from: location }} />;
+  }
+
   if (!hasRequiredPermissions) {
-    return (
-      <Navigate
-        to="/"
-        replace
-        state={{ from: location.pathname }}
-      />
-    );
+    if (fallback) {
+      return <>{fallback}</>;
+    }
+    return <Navigate to="/" replace state={{ from: location }} />;
   }
 
   return <>{children}</>;

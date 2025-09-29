@@ -255,6 +255,10 @@ export const authorize = (required: string | string[]) => {
       if (!req.user) {
         return res.status(401).json({ error: 'Usuário não autenticado' });
       }
+      const cachedUserPerms = Array.isArray(req.user.permissions) ? req.user.permissions : null;
+      if (cachedUserPerms && requiredPerms.every((perm) => cachedUserPerms.includes(perm))) {
+        return next();
+      }
       const role = (req.user.role || '').toLowerCase();
       if (!role) return res.status(403).json({ error: 'Sem papel associado' });
       // Superadmin tem acesso total
@@ -310,12 +314,13 @@ export const authorize = (required: string | string[]) => {
           });
         }
       }
-      const perms: string[] = [...new Set([...(rolePerms || []), ...(userPerms || [])])];
+      const perms: string[] = [...new Set([...(rolePerms || []), ...(userPerms || []), ...(cachedUserPerms || [])])];
       const ok = requiredPerms.every((p) => perms.includes(p));
       if (!ok) {
         loggerService.audit('ACCESS_DENIED', req.user.id, { role, required: requiredPerms, have: perms });
         return res.status(403).json({ error: 'Permissão negada', required: requiredPerms });
       }
+      req.user.permissions = perms as any;
       return next();
     } catch (e) {
       return res.status(500).json({ error: 'Erro ao verificar permissões' });
