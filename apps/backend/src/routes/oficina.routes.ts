@@ -348,17 +348,7 @@ router.delete('/:id/participantes/:beneficiariaId', authenticateToken, requireGe
     const beneficiariaId = parseInt(String(req.params.beneficiariaId));
 
     // Descobrir projeto da oficina
-    const of = await pool.query('SELECT projeto_id FROM oficinas WHERE id = $1 AND ativo = true', [oficinaId]);
-    if (of.rowCount === 0) { res.status(404).json(errorResponse('Oficina não encontrada')); return; }
-    const projetoId = of.rows[0].projeto_id;
-
-    const part = await pool.query(
-      'SELECT id FROM participacoes WHERE beneficiaria_id = $1 AND projeto_id = $2 AND ativo = true',
-      [beneficiariaId, projetoId]
-    );
-    if (part.rowCount === 0) { res.status(404).json(errorResponse('Participação não encontrada')); return; }
-
-    await pool.query('UPDATE participacoes SET ativo = false, data_atualizacao = NOW() WHERE id = $1', [part.rows[0].id]);
+    await oficinaService.removerParticipante(oficinaId, beneficiariaId);
     res.json(successResponse({ message: 'Participante removida com sucesso' }));
     return;
   } catch (error: any) {
@@ -428,8 +418,8 @@ router.get('/:id/presencas', authenticateToken, authorize('oficinas.presencas.li
     }
     query += ' ORDER BY p.data_encontro DESC, beneficiaria_nome';
 
-    const result = await pool.query(query, params);
-    res.json(successResponse(result.rows));
+    const result = await oficinaService.listarPresencas(oficinaId, data);
+    res.json(successResponse(result));
     return;
   } catch (error: any) {
     loggerService.error('Listar presenças error:', error);
@@ -443,27 +433,8 @@ router.get('/:id/resumo', authenticateToken, catchAsync(async (req, res): Promis
   try {
     const oficinaId = parseInt(String(req.params.id));
 
-    const oficina = await pool.query('SELECT id, projeto_id, vagas_total FROM oficinas WHERE id = $1 AND ativo = true', [oficinaId]);
-    if (oficina.rowCount === 0) { res.status(404).json(errorResponse('Oficina não encontrada')); return; }
-    const projetoId = oficina.rows[0].projeto_id;
-
-    const [participantes, presencas, presentes] = await Promise.all([
-      pool.query('SELECT COUNT(DISTINCT beneficiaria_id)::int as c FROM participacoes WHERE projeto_id = $1 AND ativo = true', [projetoId]),
-      pool.query('SELECT COUNT(*)::int as c FROM oficina_presencas WHERE oficina_id = $1', [oficinaId]),
-      pool.query('SELECT COUNT(*)::int as c FROM oficina_presencas WHERE oficina_id = $1 AND presente = true', [oficinaId]),
-    ]);
-
-    const totalParticipantes = participantes.rows[0].c || 0;
-    const totalPresencas = presencas.rows[0].c || 0;
-    const totalPresentes = presentes.rows[0].c || 0;
-    const taxaMediaPresenca = totalPresencas > 0 ? Math.round((totalPresentes / totalPresencas) * 100) : 0;
-
-    res.json(successResponse({
-      total_participantes: totalParticipantes,
-      total_presencas: totalPresencas,
-      taxa_media_presenca: taxaMediaPresenca,
-      vagas_total: oficina.rows[0].vagas_total
-    }));
+    const resumo = await oficinaService.obterResumo(oficinaId);
+    res.json(successResponse(resumo));
     return;
   } catch (error: any) {
     loggerService.error('Resumo oficina error:', error);

@@ -1,5 +1,5 @@
-import { ReactNode, useEffect } from 'react';
-import { useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { ReactNode, useMemo } from 'react';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 
 interface ProtectedRouteProps {
@@ -19,29 +19,25 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   const navigate = useNavigate();
   const location = useLocation();
 
-  const hasRequiredPermissions =
-    !permissions ||
-    (Array.isArray(user?.permissions) &&
-      permissions.every((perm) => user?.permissions?.includes(perm)));
+  const grantedPermissions = useMemo(
+    () => (Array.isArray(user?.permissions) ? user.permissions : []),
+    [user?.permissions]
+  );
 
-  useEffect(() => {
-    if (!loading) {
-      if (user) {
-        if (adminOnly && !isAdmin) {
-          console.log('ProtectedRoute: Usuário sem privilégios de admin');
-          navigate('/', { replace: true });
-        }
-        if (permissions && !hasRequiredPermissions) {
-          navigate('/', { replace: true });
-        }
-      } else {
-        // Não autenticado: não redireciona automaticamente. Exibimos CTA de login.
-        // Isso evita flakiness nos testes E2E no carregamento inicial.
-      }
+  const hasRequiredPermissions = useMemo(() => {
+    if (!permissions || permissions.length === 0) {
+      return true;
     }
-  }, [loading, user, adminOnly, navigate, location, isAdmin, permissions, hasRequiredPermissions]);
 
-  // Show loading state while checking authentication
+    if (grantedPermissions.length === 0) {
+      return false;
+    }
+
+    return permissions.every((permission) => grantedPermissions.includes(permission));
+  }, [permissions, grantedPermissions]);
+
+  const isResolvingPermissions = !!permissions && !Array.isArray(user?.permissions);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-primary/5 via-secondary/5 to-accent/5">
@@ -54,7 +50,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  // Render a minimal public landing with login CTA when not authenticated
+  if (isResolvingPermissions) {
+    return fallback ? <>{fallback}</> : null;
+  }
+
   if (!user) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-6">

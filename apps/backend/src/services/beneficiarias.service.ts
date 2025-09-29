@@ -7,6 +7,7 @@ import { withCache } from '../utils/redisCache';
 import { cacheService } from './cache.service';
 import { validateBeneficiaria } from '../validators/beneficiaria.validator';
 import type { BeneficiariaDetalhada } from '../models/beneficiaria';
+import { mapBeneficiariaDetalhada, mapBeneficiariaListItem } from '../mappers/beneficiaria.mapper';
 import type {
   Beneficiaria,
   BeneficiariaAtividadeLista,
@@ -65,7 +66,11 @@ export class BeneficiariasService {
     const cacheKey = `beneficiarias:list:${page}:${limit}:${JSON.stringify(filtros ?? {})}`;
 
     return withCache(cacheKey, async () => {
-      return this.repository.listarAtivas(page, limit, filtros);
+      const result = await this.repository.listarAtivas(page, limit, filtros);
+      return {
+        ...result,
+        data: result.data.map(mapBeneficiariaListItem)
+      };
     }, 300);
   }
 
@@ -74,7 +79,7 @@ export class BeneficiariasService {
     if (!beneficiaria) {
       throw new AppError('Beneficiária não encontrada', 404);
     }
-    return beneficiaria;
+    return mapBeneficiariaDetalhada(beneficiaria as any);
   }
 
   async getResumo(id: number): Promise<BeneficiariaResumoDetalhado> {
@@ -131,7 +136,7 @@ export class BeneficiariasService {
 
       await this.invalidateCaches(beneficiaria.id);
 
-      return beneficiaria;
+      return mapBeneficiariaDetalhada(beneficiaria as any);
     } catch (error) {
       logger.error('Erro ao criar beneficiária:', { error });
       if (error instanceof AppError) {
@@ -179,7 +184,7 @@ export class BeneficiariasService {
 
       await this.invalidateCaches(id);
 
-      return beneficiaria;
+      return mapBeneficiariaDetalhada(beneficiaria as any);
     } catch (error) {
       logger.error('Erro ao atualizar beneficiária:', { error });
       if (error instanceof AppError) {
@@ -221,7 +226,7 @@ export class BeneficiariasService {
       await this.repository.buscarPorId(id);
       const beneficiaria = await this.repository.arquivar(id);
       await this.invalidateCaches(id);
-      return beneficiaria;
+      return mapBeneficiariaDetalhada(beneficiaria as any);
     } catch (error) {
       logger.error('Erro ao arquivar beneficiária:', { error });
       if (error instanceof AppError) {
@@ -247,7 +252,7 @@ export class BeneficiariasService {
       if (!beneficiaria) {
         throw new AppError('Beneficiária não encontrada', 404);
       }
-      return beneficiaria;
+      return mapBeneficiariaDetalhada(beneficiaria as any);
     } catch (error) {
       logger.error('Erro ao atualizar informações socioeconômicas:', { error });
       if (error instanceof AppError) {

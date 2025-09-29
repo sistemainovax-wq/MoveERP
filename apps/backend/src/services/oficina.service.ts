@@ -582,6 +582,101 @@ export class OficinaService {
     }
   }
 
+  private async getProjetoIdForOficina(oficinaId: number): Promise<number> {
+    const columnMap = await this.getColumnMap();
+    const projetoColumn = columnMap.projeto_id ?? 'projeto_id';
+    const ativoClause = columnMap.ativo ? `AND ${columnMap.ativo} = true` : '';
+
+    const result = await this.pool.query(
+      `SELECT ${projetoColumn} AS projeto_id FROM oficinas WHERE id = $1 ${ativoClause}`,
+      [oficinaId]
+    );
+
+    if (result.rowCount === 0) {
+      throw new AppError('Oficina não encontrada', 404);
+    }
+
+    const projetoId = Number(result.rows[0].projeto_id);
+    if (Number.isNaN(projetoId)) {
+      throw new AppError('Oficina sem projeto associado', 400);
+    }
+
+    return projetoId;
+  }
+
+  async removerParticipante(oficinaId: number, beneficiariaId: number): Promise<void> {
+    const projetoId = await this.getProjetoIdForOficina(oficinaId);
+
+    const participacao = await this.pool.query(
+      'SELECT id FROM participacoes WHERE beneficiaria_id = $1 AND projeto_id = $2 AND ativo = true',
+      [beneficiariaId, projetoId]
+    );
+
+    if (participacao.rowCount === 0) {
+      throw new AppError('Participação não encontrada', 404);
+    }
+
+    await this.pool.query(
+      'UPDATE participacoes SET ativo = false, data_atualizacao = NOW() WHERE id = $1',
+      [participacao.rows[0].id]
+    );
+
+    await this.invalidateCache([
+      'list:*',
+      `participantes:${oficinaId}`,
+      `presencas:${oficinaId}*`
+    ]);
+  }
+
+  async listarPresencas(oficinaId: number, data?: string) {
+    const params: any[] = [oficinaId];
+    let query = `
+      SELECT p.*, b.nome_completo AS beneficiaria_nome
+      FROM oficina_presencas p
+      JOIN beneficiarias b ON b.id = p.beneficiaria_id
+      WHERE p.oficina_id = $1
+    `;
+
+    if (data) {
+      query += ' AND p.data_encontro = $2';
+      params.push(data);
+    }
+
+    query += ' ORDER BY p.data_encontro DESC, beneficiaria_nome ASC';
+
+    const result = await this.pool.query(query, params);
+    return formatArrayDates(result.rows, ['data_encontro', 'data_registro']);
+  }
+
+  async obterResumo(oficinaId: number) {
+    const projetoId = await this.getProjetoIdForOficina(oficinaId);
+
+    const [participantes, presencas, presentes, oficinaInfo] = await Promise.all([
+      this.pool.query('SELECT COUNT(DISTINCT beneficiaria_id)::int as total FROM participacoes WHERE projeto_id = $1 AND ativo = true', [projetoId]),
+      this.pool.query('SELECT COUNT(*)::int as total FROM oficina_presencas WHERE oficina_id = $1', [oficinaId]),
+      this.pool.query('SELECT COUNT(*)::int as total FROM oficina_presencas WHERE oficina_id = $1 AND presente = true', [oficinaId]),
+      this.pool.query('SELECT vagas_total FROM oficinas WHERE id = $1', [oficinaId])
+    ]);
+
+    if (oficinaInfo.rowCount === 0) {
+      throw new AppError('Oficina não encontrada', 404);
+    }
+
+    const totalParticipantes = participantes.rows[0]?.total ?? 0;
+    const totalPresencas = presencas.rows[0]?.total ?? 0;
+    const totalPresentes = presentes.rows[0]?.total ?? 0;
+    const taxaMediaPresenca = totalPresencas > 0
+      ? Math.round((totalPresentes / totalPresencas) * 100)
+      : 0;
+
+    return {
+      total_participantes: totalParticipantes,
+      total_presencas: totalPresencas,
+      taxa_media_presenca: taxaMediaPresenca,
+      vagas_total: oficinaInfo.rows[0].vagas_total ?? null
+    };
+  }
+
   async registrarPresenca(
     id: number,
     beneficiariaId: number,

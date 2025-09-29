@@ -14,6 +14,11 @@ export enum PERMISSIONS {
   UPDATE_OFICINAS = 'oficinas.editar',
   DELETE_OFICINAS = 'oficinas.excluir',
   
+  READ_PARTICIPACOES = 'participacoes.ler',
+  CREATE_PARTICIPACOES = 'participacoes.criar',
+  UPDATE_PARTICIPACOES = 'participacoes.editar',
+  DELETE_PARTICIPACOES = 'participacoes.excluir',
+  
   READ_FORMS = 'formularios.ler',
   CREATE_FORMS = 'formularios.criar',
   UPDATE_FORMS = 'formularios.editar',
