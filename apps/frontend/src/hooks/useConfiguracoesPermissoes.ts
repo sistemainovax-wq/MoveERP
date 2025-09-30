@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { configuracoesApi } from '@/services/apiService';
 import type {
@@ -49,9 +49,7 @@ export const configuracoesPermissoesKeys = {
   rolePermissions: (role: string) => [...configuracoesPermissoesKeys.roles(), role, 'permissions'] as const,
 };
 
-export const useConfiguracoesPermissoes = (
-  params: PermissionsQueryParams = {},
-): UseQueryResult<PermissionsQueryData, Error> =>
+export const useConfiguracoesPermissoes = (params: PermissionsQueryParams = {}) =>
   useQuery<PermissionsQueryData, Error>({
     queryKey: configuracoesPermissoesKeys.list(params),
     queryFn: async () => {
@@ -68,10 +66,10 @@ export const useConfiguracoesPermissoes = (
         pagination,
       };
     },
-    keepPreviousData: true,
+    placeholderData: (previousData) => previousData,
   });
 
-export const useConfiguracoesRoles = (): UseQueryResult<string[], Error> =>
+export const useConfiguracoesRoles = () =>
   useQuery<string[], Error>({
     queryKey: configuracoesPermissoesKeys.roles(),
     queryFn: async () => {
@@ -83,9 +81,7 @@ export const useConfiguracoesRoles = (): UseQueryResult<string[], Error> =>
     },
   });
 
-export const useConfiguracoesRolePermissoes = (
-  role: string,
-): UseQueryResult<UsuarioPermissions, Error> =>
+export const useConfiguracoesRolePermissoes = (role: string) =>
   useQuery<UsuarioPermissions, Error>({
     queryKey: configuracoesPermissoesKeys.rolePermissions(role),
     queryFn: async () => {
@@ -97,6 +93,8 @@ export const useConfiguracoesRolePermissoes = (
     },
     enabled: Boolean(role),
   });
+
+export type ConfiguracoesPermissoesQueryResult = ReturnType<typeof useConfiguracoesPermissoes>;
 
 export const useCreateConfiguracaoPermissao = () => {
   const queryClient = useQueryClient();
@@ -142,7 +140,7 @@ export const useSetConfiguracoesRolePermissoes = () => {
 };
 
 export const usePermissionsPaginationInfo = (
-  query: UseQueryResult<PermissionsQueryData, Error>,
+  query: ConfiguracoesPermissoesQueryResult,
 ): { total: number; totalPages: number; page: number; limit: number } =>
   useMemo(() => {
     const pagination = query.data?.pagination ?? defaultPagination;

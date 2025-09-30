@@ -3,7 +3,7 @@
  * Comunicação robusta com o backend PostgreSQL
  */
 
-import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse } from 'axios';
+import axios, { AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import type {
   AuthResponse,
   AuthenticatedSessionUser,
@@ -79,42 +79,47 @@ class ApiService {
 
     // Interceptor para adicionar token em todas as requisições
     this.api.interceptors.request.use(
-      async (config: ApiRequestConfig) => {
+      async (config) => {
+        const cfg = config as InternalAxiosRequestConfig & ApiRequestConfig & { headers?: Record<string, any> };
+        if (!cfg.headers) {
+          cfg.headers = {} as any;
+        }
+        const headers = cfg.headers as Record<string, any>;
+
         const token =
           localStorage.getItem(AUTH_TOKEN_KEY) ||
           localStorage.getItem('auth_token') ||
           localStorage.getItem('token');
         if (token && token !== 'undefined') {
-          config.headers.Authorization = `Bearer ${token}`;
-        } else if (config.headers && 'Authorization' in config.headers) {
-          delete (config.headers as any).Authorization;
+          headers.Authorization = `Bearer ${token}`;
+        } else if ('Authorization' in headers) {
+          delete headers.Authorization;
         }
 
-        // CSRF header opcional (se o backend validar)
         if (REQUIRE_CSRF_HEADER) {
-          const method = config.method?.toLowerCase();
+          const method = cfg.method?.toLowerCase();
           const isMutating = method ? ['post', 'put', 'patch', 'delete'].includes(method) : false;
 
           if (isMutating) {
             if (!getCsrfToken()) {
               await ensureCsrfTokenFetched(this.api);
             }
-            applyCsrfTokenToConfig(config);
-          } else if (config.headers && 'X-CSRF-Token' in config.headers) {
-            delete (config.headers as any)['X-CSRF-Token'];
+            applyCsrfTokenToConfig(cfg);
+          } else if ('X-CSRF-Token' in headers) {
+            delete headers['X-CSRF-Token'];
           }
-        } else if (config.headers && 'X-CSRF-Token' in config.headers) {
-          delete (config.headers as any)['X-CSRF-Token'];
+        } else if ('X-CSRF-Token' in headers) {
+          delete headers['X-CSRF-Token'];
         }
 
         if (SHOULD_DEBUG) {
           logger.debug('API Request', {
-            method: config.method?.toUpperCase(),
-            url: config.url,
-            baseURL: config.baseURL ?? this.api.defaults.baseURL,
+            method: cfg.method?.toUpperCase(),
+            url: cfg.url,
+            baseURL: cfg.baseURL ?? this.api.defaults.baseURL,
           });
         }
-        return config;
+        return cfg;
       },
       (error) => {
         logger.error('Request error', error);
@@ -606,6 +611,15 @@ class ApiService {
   async uploadDocumento(data: FormData): Promise<ApiResponse<any>> {
     return this.post('/documentos', data, {
       headers: { 'Content-Type': 'multipart/form-data' }
+    });
+  }
+
+  async uploadImage(file: File): Promise<ApiResponse<{ url: string }>> {
+    const formData = new FormData();
+    formData.append('image', file);
+
+    return this.post<{ url: string }>('/feed/upload-image', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
     });
   }
 

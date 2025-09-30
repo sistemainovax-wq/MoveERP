@@ -94,7 +94,7 @@ const sanitizeString = (value: string): string =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/javascript:/gi, '')
-    .replace(/\u0000/g, '');
+    .split('\u0000').join('');
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   Object.prototype.toString.call(value) === '[object Object]';

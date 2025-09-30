@@ -1,4 +1,5 @@
 import type { Beneficiaria } from '@/types/shared';
+import type { TemporalValue } from '@assist/types';
 import {
   formatarCPF,
   statusBeneficiariaDisplay,
@@ -76,15 +77,19 @@ export const formatCpf = (cpf?: string | null): string => {
   return formatarCPF(cpf);
 };
 
-export const formatBeneficiariaDate = (dateString?: string | null): string => {
-  return formatDateLocale(dateString, 'pt-BR');
+export const formatBeneficiariaDate = (date?: TemporalValue | null): string => {
+  if (!date) return formatDateLocale(undefined, 'pt-BR');
+  const value = typeof date === 'string' ? date : date.toISOString();
+  return formatDateLocale(value, 'pt-BR');
 };
 
 export const generatePaedi = (
-  beneficiaria: Pick<Beneficiaria, 'id'> & { data_criacao?: string | null; created_at?: string | null }
+  beneficiaria: Pick<Beneficiaria, 'id'> & { data_criacao?: unknown; created_at?: unknown }
 ): string => {
-  const isoDate = beneficiaria.data_criacao || beneficiaria.created_at;
-  const createdAt = isoDate ? new Date(isoDate) : new Date();
+  const isoDate = beneficiaria.data_criacao ?? beneficiaria.created_at;
+  const normalizedDate =
+    typeof isoDate === 'string' || isoDate instanceof Date ? isoDate : undefined;
+  const createdAt = normalizedDate ? new Date(normalizedDate) : new Date();
   const year = Number.isNaN(createdAt.getTime()) ? new Date().getFullYear() : createdAt.getFullYear();
   const sequence = beneficiaria.id.toString().padStart(3, '0').slice(-3);
   return `MM-${year}-${sequence}`;

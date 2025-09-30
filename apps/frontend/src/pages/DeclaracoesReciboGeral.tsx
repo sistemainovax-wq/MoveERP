@@ -81,8 +81,14 @@ export default function DeclaracoesReciboGeral() {
   const carregarBeneficiarias = async () => {
     try {
       const response = await apiService.getBeneficiarias();
-      if (response.success && response.data) {
-        setBeneficiarias(response.data);
+      if (response.success && Array.isArray(response.data)) {
+        const mapped = response.data.map((item: any) => ({
+          id: item.id,
+          nome: item.nome_completo ?? item.nome ?? 'Beneficiária sem nome',
+          cpf: item.cpf,
+          telefone: item.telefone ?? undefined,
+        }));
+        setBeneficiarias(mapped);
       }
     } catch (error) {
       console.error('Erro ao carregar beneficiárias:', error);

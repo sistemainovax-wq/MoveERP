@@ -6,7 +6,7 @@ export interface DashboardStatsResponse {
   totalAtendimentos: number;
   totalAnamneses: number;
   totalDeclaracoes: number;
-  engajamento: number;
+  engajamento: number | string;
   monthlyRegistrations?: Array<{
     month: string;
     count: number | string;

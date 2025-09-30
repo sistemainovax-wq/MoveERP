@@ -50,6 +50,11 @@ export interface CreateOficinaDTO {
 
 export interface UpdateOficinaDTO extends Partial<CreateOficinaDTO> {}
 
+export interface AddParticipanteDTO {
+  beneficiaria_id: number;
+  observacoes?: string | null;
+}
+
 export interface ListOficinasParams {
   page?: number;
   limit?: number;

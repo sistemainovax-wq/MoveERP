@@ -123,12 +123,8 @@ export const PostgreSQLAuthProvider: React.FC<AuthProviderProps> = ({ children }
 
         if (response.data.token) {
           localStorage.setItem(AUTH_TOKEN_KEY, response.data.token);
-          if (AUTH_TOKEN_KEY !== 'token') {
-            localStorage.removeItem('token');
-          }
-          if (AUTH_TOKEN_KEY !== 'auth_token') {
-            localStorage.removeItem('auth_token');
-          }
+          localStorage.removeItem('token');
+          localStorage.removeItem('auth_token');
         }
 
         const userProfile: Profile = {

@@ -27,7 +27,7 @@ export function applyCsrfTokenToAxios(instance: AxiosInstance): void {
   }
 }
 
-export function applyCsrfTokenToConfig(config: AxiosRequestConfig): AxiosRequestConfig {
+export function applyCsrfTokenToConfig<T extends AxiosRequestConfig>(config: T): T {
   if (!config.headers) {
     config.headers = {};
   }

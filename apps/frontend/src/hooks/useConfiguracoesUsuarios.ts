@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { configuracoesApi } from '@/services/apiService';
 import type {
@@ -52,9 +52,7 @@ export const configuracoesUsuariosKeys = {
   permissionsPlaceholder: () => [...configuracoesUsuariosKeys.permissionsRoot(), 'placeholder'] as const,
 };
 
-export const useConfiguracoesUsuarios = (
-  params: UsuariosQueryParams = {},
-): UseQueryResult<UsuariosQueryData, Error> =>
+export const useConfiguracoesUsuarios = (params: UsuariosQueryParams = {}) =>
   useQuery<UsuariosQueryData, Error>({
     queryKey: configuracoesUsuariosKeys.list(params),
     queryFn: async () => {
@@ -71,8 +69,10 @@ export const useConfiguracoesUsuarios = (
         pagination,
       };
     },
-    keepPreviousData: true,
+    placeholderData: (previousData) => previousData,
   });
+
+export type ConfiguracoesUsuariosQueryResult = ReturnType<typeof useConfiguracoesUsuarios>;
 
 export const useCreateConfiguracaoUsuario = () => {
   const queryClient = useQueryClient();
@@ -133,9 +133,7 @@ export const useResetConfiguracaoUsuarioSenha = () =>
     },
   });
 
-export const useConfiguracoesUsuarioPermissoes = (
-  userId: number | null,
-): UseQueryResult<UsuarioPermissions, Error> =>
+export const useConfiguracoesUsuarioPermissoes = (userId: number | null) =>
   useQuery<UsuarioPermissions, Error>({
     queryKey:
       userId != null
@@ -175,7 +173,7 @@ export const useSetConfiguracoesUsuarioPermissoes = () => {
 };
 
 export const useUsuariosPaginationInfo = (
-  query: UseQueryResult<UsuariosQueryData, Error>,
+  query: ConfiguracoesUsuariosQueryResult,
 ): { total: number; totalPages: number; page: number; limit: number } =>
   useMemo(() => {
     const pagination = query.data?.pagination ?? defaultPagination;

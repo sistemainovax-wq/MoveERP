@@ -1,3 +1,5 @@
+import type { TemporalValue } from '@assist/types';
+
 // Tipos compartilhados entre frontend e backend
 export interface Usuario {
     id: number;
@@ -37,10 +39,11 @@ export interface Beneficiaria {
     cpf: string;
     rg?: string | null;
     rg_orgao_emissor?: string | null;
-    rg_data_emissao?: string | null;
+    rg_data_emissao?: TemporalValue | null;
     nis?: string | null;
-    data_nascimento: string;
+    data_nascimento: TemporalValue;
     telefone: string;
+    contato1?: string | null;
     telefone_secundario?: string | null;
     email?: string | null;
     programa_servico?: string | null;
@@ -71,9 +74,9 @@ export interface Beneficiaria {
     observacoes?: string | null;
     foto_filename?: string | null;
     foto_url?: string | null;
-    arquivada_em?: string | null;
-    created_at?: string;
-    updated_at?: string;
+    arquivada_em?: TemporalValue | null;
+    created_at?: TemporalValue;
+    updated_at?: TemporalValue;
     familiares?: Array<{
         id?: number;
         nome: string;

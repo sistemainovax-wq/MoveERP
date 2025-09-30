@@ -170,7 +170,7 @@ export default function BeneficiariasPage(props: BeneficiariasPageProps = {}) {
                     <label className="text-sm font-medium mb-2 block">Status</label>
                     <select
                       value={selectedStatus}
-                      onChange={(e) => setFilters({ status: e.target.value, page: 1 })}
+                      onChange={(e) => setFilters({ status: e.target.value as typeof statusOptions[number], page: 1 })}
                       className="w-full p-2 border rounded-md"
                     >
                       {statusOptions.map((option) => (

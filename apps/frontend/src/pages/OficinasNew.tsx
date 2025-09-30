@@ -81,7 +81,7 @@ export default function OficinasNew() {
     setSuccess(null);
 
     const validation = validateAndNormalizeOficina(formValues);
-    if (!validation.success) {
+    if (validation.success === false) {
       setFormError(validation.message);
       return;
     }

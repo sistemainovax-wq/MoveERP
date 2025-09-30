@@ -13,7 +13,7 @@ import { toast } from 'sonner';
 export const beneficiariasKeys = {
   all: ['beneficiarias'] as const,
   lists: () => [...beneficiariasKeys.all, 'list'] as const,
-  list: (filters?: Record<string, string | number | undefined>) => [...beneficiariasKeys.lists(), { filters }] as const,
+  list: (filters?: unknown) => [...beneficiariasKeys.lists(), { filters }] as const,
   details: () => [...beneficiariasKeys.all, 'detail'] as const,
   detail: (id: string) => [...beneficiariasKeys.details(), id] as const,
 };

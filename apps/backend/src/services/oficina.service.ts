@@ -2,7 +2,7 @@ import { Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { loggerService } from '../services/logger';
 import { cacheService } from './cache.service';
-import { ValidationError } from '../utils';
+import { AppError, ValidationError } from '../utils';
 import {
   Oficina,
   CreateOficinaDTO,
