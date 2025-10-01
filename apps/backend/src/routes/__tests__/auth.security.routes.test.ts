@@ -7,6 +7,7 @@ jest.mock('../../middleware/auth', () => ({
   authenticateToken: jest.fn((_req: any, _res: any, next: any) => next()),
   requireProfissional: jest.fn((_req: any, _res: any, next: any) => next()),
   requireGestor: jest.fn((_req: any, _res: any, next: any) => next()),
+  requireRole: () => (_req: any, _res: any, next: any) => next(),
   authorize: () => (_req: any, _res: any, next: any) => next()
 }));
 

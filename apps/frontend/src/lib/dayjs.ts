@@ -1,7 +1,7 @@
 import dayjs from 'dayjs';
-import localizedFormat from 'dayjs/plugin/localizedFormat';
-import relativeTime from 'dayjs/plugin/relativeTime';
-import 'dayjs/locale/pt-br';
+import localizedFormat from 'dayjs/plugin/localizedFormat.js';
+import relativeTime from 'dayjs/plugin/relativeTime.js';
+import 'dayjs/locale/pt-br.js';
 
 dayjs.extend(localizedFormat);
 dayjs.extend(relativeTime);

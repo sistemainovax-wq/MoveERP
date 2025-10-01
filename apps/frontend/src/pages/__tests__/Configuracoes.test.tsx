@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -113,6 +113,25 @@ const samplePermissoes: PaginatedCollection<PermissionSummary> = {
 
 const defaultUserPermissions: UsuarioPermissions = ['geral.visualizar'];
 
+const findTab = (name: string) => {
+  const tabLists = screen.queryAllByRole('tablist');
+  for (const list of tabLists) {
+    const candidate = within(list).queryByRole('tab', { name });
+    if (candidate) {
+      return candidate;
+    }
+  }
+  const [fallback] = screen.getAllByRole('tab', { name });
+  return fallback;
+};
+
+const clickTab = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+  const tab = findTab(name);
+  await act(async () => {
+    await user.click(tab);
+  });
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
 
@@ -170,21 +189,23 @@ describe('Página Configurações', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Usuários' }));
+    await clickTab(user, 'Usuários');
     expect(await screen.findByText('Usuário Teste')).toBeInTheDocument();
 
     const permissoesButtons = screen
       .getAllByRole('button', { name: 'Permissões' })
       .filter((button) => button.getAttribute('role') !== 'tab');
-    await user.click(permissoesButtons[0]);
+    await act(async () => {
+      await user.click(permissoesButtons[0]);
+    });
 
     expect(await screen.findByText('Permissões do usuário 1')).toBeInTheDocument();
     expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Papéis' }));
+    await clickTab(user, 'Papéis');
     expect(await screen.findByText('Papéis existentes: admin')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Permissões' }));
+    await clickTab(user, 'Permissões');
     expect(await screen.findByText('Criar permissão')).toBeInTheDocument();
     expect(screen.getByText('geral.editar')).toBeInTheDocument();
   });
@@ -219,13 +240,13 @@ describe('Página Configurações', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Usuários' }));
+    await clickTab(user, 'Usuários');
     expect(await screen.findByText('Carregando usuários...')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Papéis' }));
+    await clickTab(user, 'Papéis');
     expect(await screen.findByText('Carregando permissões...')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Permissões' }));
+    await clickTab(user, 'Permissões');
     expect(await screen.findByText('Carregando permissões...')).toBeInTheDocument();
   });
 
@@ -266,13 +287,13 @@ describe('Página Configurações', () => {
       </MemoryRouter>,
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Usuários' }));
+    await clickTab(user, 'Usuários');
     expect(await screen.findByText(/Erro ao carregar usuários/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Papéis' }));
+    await clickTab(user, 'Papéis');
     expect(await screen.findByText('Erro ao carregar permissões: Erro permissões')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('tab', { name: 'Permissões' }));
+    await clickTab(user, 'Permissões');
     expect(await screen.findByText('Erro ao carregar permissões: Erro permissões')).toBeInTheDocument();
   });
 });

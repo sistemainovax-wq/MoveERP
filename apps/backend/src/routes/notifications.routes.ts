@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, AuthenticatedRequest, requireRole } from '../middleware/auth';
 import { pool } from '../config/database';
 import { successResponse, errorResponse } from '../utils/responseFormatter';
 import { validateRequest } from '../middleware/validationMiddleware';
@@ -20,6 +20,8 @@ const pushSubscriptionSchema = z.object({
   params: z.any().optional(),
   query: z.any().optional(),
 });
+
+const requireNotificationManagement = requireRole(['admin', 'superadmin', 'super_admin']);
 
 router.post(
   '/push-subscription',
@@ -232,6 +234,7 @@ router.put('/preferences', authenticateToken,
 
 // POST /notifications - criar notificação manual
 router.post('/', authenticateToken,
+  requireNotificationManagement,
   validateRequest(z.object({
     body: z.object({
       user_id: z.coerce.number(),

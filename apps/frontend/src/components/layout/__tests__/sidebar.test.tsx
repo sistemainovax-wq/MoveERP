@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '../sidebar';
@@ -14,12 +14,14 @@ describe('Sidebar permissions', () => {
     mockUseAuth.mockReset();
   });
 
-  const renderSidebar = () =>
+  const renderSidebar = () => {
     render(
       <MemoryRouter>
         <Sidebar />
       </MemoryRouter>
     );
+    return screen.getByTestId('mobile-navigation');
+  };
 
   it('renders admin-only items when the user is admin', () => {
     mockUseAuth.mockReturnValue({
@@ -27,11 +29,12 @@ describe('Sidebar permissions', () => {
       isAdmin: true
     });
 
-    renderSidebar();
+    const navigation = renderSidebar();
 
-    expect(screen.getByTestId('menu-relatorios')).toBeInTheDocument();
-    expect(screen.getByText('Analytics')).toBeInTheDocument();
-    expect(screen.getByText('Configurações')).toBeInTheDocument();
+    const navUtils = within(navigation);
+    expect(navUtils.getByTestId('menu-relatorios')).toBeInTheDocument();
+    expect(navUtils.getByRole('link', { name: 'Analytics' })).toBeInTheDocument();
+    expect(navUtils.getByRole('link', { name: 'Configurações' })).toBeInTheDocument();
   });
 
   it('hides admin-only items for collaborators', () => {
@@ -40,13 +43,14 @@ describe('Sidebar permissions', () => {
       isAdmin: false
     });
 
-    renderSidebar();
+    const navigation = renderSidebar();
+    const navUtils = within(navigation);
 
-    expect(screen.getByTestId('menu-dashboard')).toBeInTheDocument();
-    expect(screen.queryByTestId('menu-relatorios')).not.toBeInTheDocument();
-    expect(screen.queryByText('Analytics')).not.toBeInTheDocument();
-    expect(screen.queryByText('Configurações')).not.toBeInTheDocument();
-    expect(screen.getByText('Feed')).toBeInTheDocument();
-    expect(screen.queryByText('Novo Cadastro')).not.toBeInTheDocument();
+    expect(navUtils.getByTestId('menu-dashboard')).toBeInTheDocument();
+    expect(navUtils.queryByTestId('menu-relatorios')).not.toBeInTheDocument();
+    expect(navUtils.queryByRole('link', { name: 'Analytics' })).not.toBeInTheDocument();
+    expect(navUtils.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
+    expect(navUtils.getByText('Feed')).toBeInTheDocument();
+    expect(navUtils.queryByText('Novo Cadastro')).not.toBeInTheDocument();
   });
 });

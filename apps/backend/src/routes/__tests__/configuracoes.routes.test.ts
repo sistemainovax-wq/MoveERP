@@ -15,12 +15,14 @@ const authorize = jest.fn((_permission?: string) => authorizeMiddleware);
 const requireProfissional = jest.fn((_req: any, _res: any, next: any) => next());
 const requireGestor = jest.fn((_req: any, _res: any, next: any) => next());
 const requireAdmin = jest.fn((_req: any, _res: any, next: any) => next());
+const requireRole = jest.fn(() => (_req: any, _res: any, next: any) => next());
 
 jest.mock('../../middleware/auth', () => ({
   authenticateToken,
   requireProfissional,
   requireGestor,
   requireAdmin,
+  requireRole,
   authorize: (permission: string) => authorize(permission),
 }));
 
@@ -45,6 +47,7 @@ describe('Configurações globais - rotas /configuracoes', () => {
     requireProfissional.mockClear();
     requireGestor.mockClear();
     requireAdmin.mockClear();
+    requireRole.mockClear();
   });
 
   it('deve retornar configurações padrão quando não houver registros', async () => {

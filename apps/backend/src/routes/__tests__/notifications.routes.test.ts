@@ -18,6 +18,17 @@ const authenticateToken = jest.fn((req: any, _res: any, next: any) => {
 
 const passThroughMiddleware = jest.fn((_req: any, _res: any, next: any) => next());
 
+const buildRoleGuard = (roles: string | string[]) => {
+  const allowed = Array.isArray(roles) ? roles : [roles];
+  return (req: any, res: any, next: any) => {
+    const role = req?.user?.role;
+    if (!role || !allowed.includes(role)) {
+      return res.status(403).json({ error: 'Acesso negado' });
+    }
+    return next();
+  };
+};
+
 jest.mock('../../middleware/auth', () => ({
   AuthService: {
     login: jest.fn(),
@@ -31,10 +42,10 @@ jest.mock('../../middleware/auth', () => ({
   },
   authenticateToken,
   requireProfissional: passThroughMiddleware,
-  requireAdmin: passThroughMiddleware,
+  requireAdmin: buildRoleGuard('admin'),
   requireGestor: passThroughMiddleware,
   requirePermissions: () => passThroughMiddleware,
-  requireRole: () => passThroughMiddleware,
+  requireRole: (roles: string | string[]) => buildRoleGuard(roles),
   authorize: () => passThroughMiddleware,
   PERMISSIONS: {}
 }));
@@ -64,6 +75,7 @@ describe('Notifications routes - delete notification', () => {
       req.user = mockUser;
       next();
     });
+    mockUser.role = 'admin';
   });
 
   it('should delete a notification belonging to the authenticated user', async () => {
@@ -105,6 +117,65 @@ describe('Notifications routes - delete notification', () => {
       .delete('/notifications/10');
 
     expect(response.status).toBe(401);
+    expect(poolQueryMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notifications routes - create notification', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    poolQueryMock.mockReset();
+    authenticateToken.mockImplementation((req: any, _res: any, next: any) => {
+      req.user = mockUser;
+      next();
+    });
+    mockUser.role = 'admin';
+  });
+
+  it('should allow administrators to create notifications for other users', async () => {
+    poolQueryMock.mockResolvedValueOnce({
+      rowCount: 1,
+      rows: [
+        {
+          id: 501,
+          user_id: 77,
+          title: 'Teste',
+          message: 'Mensagem'
+        }
+      ]
+    });
+
+    const response = await request(app)
+      .post('/notifications')
+      .set('Authorization', 'Bearer valid-token')
+      .send({
+        user_id: 77,
+        title: 'Teste',
+        message: 'Mensagem'
+      });
+
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ success: true });
+    expect(poolQueryMock).toHaveBeenCalledWith(
+      expect.stringContaining('INSERT INTO notifications'),
+      [77, 'Teste', 'Mensagem', 'info', null, JSON.stringify({})]
+    );
+  });
+
+  it('should block non-admin users from creating notifications', async () => {
+    mockUser.role = 'user';
+
+    const response = await request(app)
+      .post('/notifications')
+      .set('Authorization', 'Bearer valid-token')
+      .send({
+        user_id: 77,
+        title: 'Teste',
+        message: 'Mensagem'
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ error: 'Acesso negado' });
     expect(poolQueryMock).not.toHaveBeenCalled();
   });
 });

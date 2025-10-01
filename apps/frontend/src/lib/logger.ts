@@ -15,9 +15,28 @@ export interface LogContext {
   url?: string;
 }
 
+const resolveRuntimeEnv = () => {
+  try {
+    if (typeof import.meta !== 'undefined' && (import.meta as any)?.env) {
+      return (import.meta as any).env as Record<string, unknown>;
+    }
+  } catch {
+    // noop
+  }
+  if (typeof process !== 'undefined') {
+    return process.env as Record<string, unknown>;
+  }
+  return {} as Record<string, unknown>;
+};
+
+const runtimeEnv = resolveRuntimeEnv();
+const isBrowser = typeof window !== 'undefined';
+
 class Logger {
-  private isDevelopment = import.meta.env.DEV;
-  private apiUrl = (import.meta as any)?.env?.VITE_API_BASE_URL || (import.meta as any)?.env?.VITE_API_URL;
+  private isDevelopment = Boolean(runtimeEnv?.DEV ?? runtimeEnv?.MODE === 'development' ?? (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development'));
+  private apiUrl = (runtimeEnv?.VITE_API_BASE_URL as string | undefined)
+    || (runtimeEnv?.VITE_API_URL as string | undefined)
+    || (typeof process !== 'undefined' ? process.env?.VITE_API_BASE_URL || process.env?.VITE_API_URL : undefined);
 
   private async sendToMonitoring(
     level: keyof LogLevel,
@@ -26,7 +45,7 @@ class Logger {
     error?: unknown
   ) {
     // Em produção, enviar para serviço de monitoramento (Sentry, LogRocket, etc.)
-    if (!this.isDevelopment && this.apiUrl) {
+    if (!this.isDevelopment && this.apiUrl && isBrowser) {
       try {
         const logData = {
           level,
@@ -34,8 +53,8 @@ class Logger {
           timestamp: new Date().toISOString(),
           context: {
             ...context,
-            url: window.location.href,
-            userAgent: navigator.userAgent,
+            url: isBrowser ? window.location.href : undefined,
+            userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
           },
           error: error instanceof Error ? {
             name: error.name,
@@ -84,9 +103,10 @@ class Logger {
 
   // Método específico para rastrear ações do usuário
   trackUserAction(action: string, details?: Record<string, any>) {
+    const page = isBrowser ? window.location.pathname : undefined;
     this.info(`Ação do usuário: ${action}`, {
       action,
-      page: window.location.pathname,
+      page,
       ...details
     });
   }
@@ -103,7 +123,7 @@ export const logger = new Logger();
 export const useLogger = () => {
   const logWithContext = (level: keyof LogLevel, message: string, error?: unknown) => {
     const context: LogContext = {
-      page: window.location.pathname,
+      page: isBrowser ? window.location.pathname : undefined,
       timestamp: new Date().toISOString(),
     };
 

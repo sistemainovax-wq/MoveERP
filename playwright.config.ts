@@ -10,7 +10,8 @@ const PREVIEW_COMMAND =
 export default defineConfig({
   timeout: 90_000,
   expect: { timeout: 10_000 },
-  testDir: './tests',
+  testDir: './tests/e2e',
+  testMatch: '**/*.spec.ts',
   globalSetup: './tests/e2e/global-setup.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
