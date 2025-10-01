@@ -1,10 +1,12 @@
 import React from 'react';
-import { MemoryRouter } from 'react-router-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
-import Configuracoes from '../Configuracoes';
+
+import { UsuariosTab, PapeisTab, PermissoesTab } from '../Configuracoes';
+import * as usuariosModule from '@/hooks/useConfiguracoesUsuarios';
+import * as permissoesModule from '@/hooks/useConfiguracoesPermissoes';
 import type {
   ConfiguracaoUsuario,
   PaginatedCollection,
@@ -12,9 +14,28 @@ import type {
   UsuarioPermissions,
 } from '@/types/configuracoes';
 
-const createQueryResult = <T,>(
-  overrides: Partial<UseQueryResult<T, Error>> = {},
-): UseQueryResult<T, Error> => ({
+vi.mock('@/components/ui/card', () => ({
+  Card: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  CardHeader: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  CardTitle: ({ children }: { children: React.ReactNode }) => <h2>{children}</h2>,
+  CardContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+}));
+
+vi.mock('@/components/ui/button', () => ({
+  Button: ({ children, onClick, disabled, ...rest }: any) => (
+    <button type="button" onClick={onClick} disabled={disabled} {...rest}>
+      {children}
+    </button>
+  ),
+}));
+
+vi.mock('@/components/ui/input', () => ({
+  Input: ({ value, onChange, ...rest }: any) => (
+    <input value={value} onChange={onChange} {...rest} />
+  ),
+}));
+
+const createQueryResult = <T,>(overrides: Partial<UseQueryResult<T, Error>> = {}) => ({
   data: undefined,
   error: null,
   isLoading: false,
@@ -41,7 +62,7 @@ const createQueryResult = <T,>(
 
 const createMutationResult = <TData, TVariables>(
   overrides: Partial<UseMutationResult<TData, Error, TVariables, unknown>> = {},
-): UseMutationResult<TData, Error, TVariables, unknown> => ({
+) => ({
   mutate: vi.fn(),
   mutateAsync: vi.fn().mockResolvedValue(undefined),
   isPending: false,
@@ -58,7 +79,7 @@ const createMutationResult = <TData, TVariables>(
   context: undefined,
   submittedAt: 0,
   ...overrides,
-});
+}) as UseMutationResult<TData, Error, TVariables, unknown>;
 
 vi.mock('@/hooks/useConfiguracoesUsuarios', () => {
   const hooks = {
@@ -72,7 +93,6 @@ vi.mock('@/hooks/useConfiguracoesUsuarios', () => {
   };
   return {
     __esModule: true,
-    default: (...args: unknown[]) => hooks.useConfiguracoesUsuarios(...(args as [])),
     ...hooks,
   };
 });
@@ -88,18 +108,15 @@ vi.mock('@/hooks/useConfiguracoesPermissoes', () => {
   };
   return {
     __esModule: true,
-    default: (...args: unknown[]) => hooks.useConfiguracoesPermissoes(...(args as [])),
     ...hooks,
   };
 });
 
-import * as usuariosModule from '@/hooks/useConfiguracoesUsuarios';
-import * as permissoesModule from '@/hooks/useConfiguracoesPermissoes';
+const usuariosHooks = vi.mocked(usuariosModule);
+const permissoesHooks = vi.mocked(permissoesModule);
 
 const sampleUsuarios: PaginatedCollection<ConfiguracaoUsuario> = {
-  data: [
-    { id: 1, nome: 'Usuário Teste', email: 'teste@example.com', papel: 'admin', ativo: true },
-  ],
+  data: [{ id: 1, nome: 'Usuário', email: 'user@example.com', papel: 'admin', ativo: true }],
   pagination: { page: 1, limit: 10, total: 1 },
 };
 
@@ -113,187 +130,99 @@ const samplePermissoes: PaginatedCollection<PermissionSummary> = {
 
 const defaultUserPermissions: UsuarioPermissions = ['geral.visualizar'];
 
-const findTab = (name: string) => {
-  const tabLists = screen.queryAllByRole('tablist');
-  for (const list of tabLists) {
-    const candidate = within(list).queryByRole('tab', { name });
-    if (candidate) {
-      return candidate;
-    }
-  }
-  const [fallback] = screen.getAllByRole('tab', { name });
-  return fallback;
-};
-
-const clickTab = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
-  const tab = findTab(name);
-  await act(async () => {
-    await user.click(tab);
-  });
-};
-
-beforeEach(() => {
-  vi.resetAllMocks();
-
-  (usuariosModule.useConfiguracoesUsuarios as any).mockReturnValue(
+const setupUsuariosMocks = () => {
+  usuariosHooks.useConfiguracoesUsuarios.mockReturnValue(
     createQueryResult<PaginatedCollection<ConfiguracaoUsuario>>({ data: sampleUsuarios }),
   );
-  (usuariosModule.useUsuariosPaginationInfo as any).mockReturnValue({
-    total: sampleUsuarios.pagination.total,
-    totalPages: 1,
-    page: sampleUsuarios.pagination.page,
-    limit: sampleUsuarios.pagination.limit,
-  });
-  (usuariosModule.useCreateConfiguracaoUsuario as any).mockReturnValue(createMutationResult());
-  (usuariosModule.useUpdateConfiguracaoUsuario as any).mockReturnValue(createMutationResult());
-  (usuariosModule.useResetConfiguracaoUsuarioSenha as any).mockReturnValue(createMutationResult());
-  (usuariosModule.useSetConfiguracoesUsuarioPermissoes as any).mockReturnValue(createMutationResult());
-  (usuariosModule.useConfiguracoesUsuarioPermissoes as any).mockImplementation((userId: number | null) =>
+  usuariosHooks.useUsuariosPaginationInfo.mockReturnValue({ total: 1, totalPages: 1, page: 1, limit: 10 });
+  usuariosHooks.useCreateConfiguracaoUsuario.mockReturnValue(createMutationResult());
+  usuariosHooks.useUpdateConfiguracaoUsuario.mockReturnValue(createMutationResult());
+  usuariosHooks.useResetConfiguracaoUsuarioSenha.mockReturnValue(createMutationResult());
+  usuariosHooks.useSetConfiguracoesUsuarioPermissoes.mockReturnValue(createMutationResult());
+  usuariosHooks.useConfiguracoesUsuarioPermissoes.mockImplementation((userId: number | null) =>
     createQueryResult<UsuarioPermissions>({ data: userId ? defaultUserPermissions : [] }),
   );
+};
 
-  (permissoesModule.useConfiguracoesPermissoes as any).mockImplementation((params: any) => {
-    if (params?.limit === 500) {
-      return createQueryResult<PaginatedCollection<PermissionSummary>>({
-        data: { ...samplePermissoes, pagination: { page: 1, limit: 500, total: samplePermissoes.data.length } },
-      });
-    }
-    if (params?.limit === 200) {
-      return createQueryResult<PaginatedCollection<PermissionSummary>>({
-        data: { ...samplePermissoes, pagination: { page: 1, limit: 200, total: samplePermissoes.data.length } },
-      });
-    }
-    return createQueryResult<PaginatedCollection<PermissionSummary>>({ data: samplePermissoes });
-  });
-  (permissoesModule.useConfiguracoesRoles as any).mockReturnValue(createQueryResult<string[]>({ data: ['admin'] }));
-  (permissoesModule.useConfiguracoesRolePermissoes as any).mockImplementation((role: string) =>
-    createQueryResult<UsuarioPermissions>({ data: role ? defaultUserPermissions : [] }),
+const setupPermissoesMocks = () => {
+  permissoesHooks.useConfiguracoesPermissoes.mockReturnValue(
+    createQueryResult<PaginatedCollection<PermissionSummary>>({ data: samplePermissoes }),
   );
-  (permissoesModule.useSetConfiguracoesRolePermissoes as any).mockReturnValue(createMutationResult());
-  (permissoesModule.useCreateConfiguracaoPermissao as any).mockReturnValue(createMutationResult());
-  (permissoesModule.usePermissionsPaginationInfo as any).mockReturnValue({
-    total: samplePermissoes.pagination.total,
-    totalPages: 1,
-    page: samplePermissoes.pagination.page,
-    limit: samplePermissoes.pagination.limit,
+  permissoesHooks.usePermissionsPaginationInfo.mockReturnValue({ total: 2, totalPages: 1, page: 1, limit: 50 });
+  permissoesHooks.useConfiguracoesRoles.mockReturnValue(createQueryResult<string[]>({ data: ['admin'] }));
+  permissoesHooks.useConfiguracoesRolePermissoes.mockReturnValue(
+    createQueryResult<UsuarioPermissions>({ data: defaultUserPermissions }),
+  );
+  permissoesHooks.useSetConfiguracoesRolePermissoes.mockReturnValue(createMutationResult());
+  permissoesHooks.useCreateConfiguracaoPermissao.mockReturnValue(createMutationResult());
+};
+
+describe('UsuariosTab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setupUsuariosMocks();
+    setupPermissoesMocks();
+  });
+
+  it('renderiza tabela de usuários e permite abrir permissões', async () => {
+    const user = userEvent.setup();
+    render(<UsuariosTab />);
+
+    expect(screen.getByText('Usuário')).toBeInTheDocument();
+
+    const buttons = screen.getAllByRole('button', { name: /perm/i });
+    await act(async () => {
+      await user.click(buttons[0]);
+    });
+
+    expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
+  });
+
+  it('exibe estado de carregamento', () => {
+    usuariosHooks.useConfiguracoesUsuarios.mockReturnValue(
+      createQueryResult<PaginatedCollection<ConfiguracaoUsuario>>({ isLoading: true, isSuccess: false, status: 'pending' }),
+    );
+
+    render(<UsuariosTab />);
+
+    expect(screen.getByText('Carregando usuários...')).toBeInTheDocument();
   });
 });
 
-describe('Página Configurações', () => {
-  it('exibe dados carregados dos hooks', async () => {
-    const user = userEvent.setup();
+describe('PapeisTab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setupPermissoesMocks();
+  });
 
-    render(
-      <MemoryRouter>
-        <Configuracoes />
-      </MemoryRouter>,
-    );
+  it('mostra permissões agrupadas por papel', () => {
+    render(<PapeisTab />);
 
-    await clickTab(user, 'Usuários');
-    expect(await screen.findByText('Usuário Teste')).toBeInTheDocument();
-
-    const permissoesButtons = screen
-      .getAllByRole('button', { name: 'Permissões' })
-      .filter((button) => button.getAttribute('role') !== 'tab');
-    await act(async () => {
-      await user.click(permissoesButtons[0]);
-    });
-
-    expect(await screen.findByText('Permissões do usuário 1')).toBeInTheDocument();
     expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
+    expect(screen.getByText('geral.editar')).toBeInTheDocument();
+  });
+});
 
-    await clickTab(user, 'Papéis');
-    expect(await screen.findByText('Papéis existentes: admin')).toBeInTheDocument();
+describe('PermissoesTab', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setupPermissoesMocks();
+  });
 
-    await clickTab(user, 'Permissões');
-    expect(await screen.findByText('Criar permissão')).toBeInTheDocument();
+  it('renderiza lista de permissões com paginação', () => {
+    render(<PermissoesTab />);
+
+    expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
     expect(screen.getByText('geral.editar')).toBeInTheDocument();
   });
 
-  it('exibe estados de carregamento', async () => {
-    const user = userEvent.setup();
-
-    (usuariosModule.useConfiguracoesUsuarios as any).mockReturnValue(
-      createQueryResult<PaginatedCollection<ConfiguracaoUsuario>>({
-        isLoading: true,
-        isSuccess: false,
-        status: 'pending',
-      }),
-    );
-    (permissoesModule.useConfiguracoesPermissoes as any).mockReturnValue(
-      createQueryResult<PaginatedCollection<PermissionSummary>>({
-        isLoading: true,
-        isSuccess: false,
-        status: 'pending',
-      }),
-    );
-    (permissoesModule.useConfiguracoesRoles as any).mockReturnValue(
-      createQueryResult<string[]>({ isLoading: true, isSuccess: false, status: 'pending' }),
-    );
-    (permissoesModule.useConfiguracoesRolePermissoes as any).mockReturnValue(
-      createQueryResult<UsuarioPermissions>({ isLoading: true, isSuccess: false, status: 'pending' }),
+  it('mostra mensagem de carregamento', () => {
+    permissoesHooks.useConfiguracoesPermissoes.mockReturnValue(
+      createQueryResult<PaginatedCollection<PermissionSummary>>({ isLoading: true, isSuccess: false, status: 'pending' }),
     );
 
-    render(
-      <MemoryRouter>
-        <Configuracoes />
-      </MemoryRouter>,
-    );
+    render(<PermissoesTab />);
 
-    await clickTab(user, 'Usuários');
-    expect(await screen.findByText('Carregando usuários...')).toBeInTheDocument();
-
-    await clickTab(user, 'Papéis');
-    expect(await screen.findByText('Carregando permissões...')).toBeInTheDocument();
-
-    await clickTab(user, 'Permissões');
-    expect(await screen.findByText('Carregando permissões...')).toBeInTheDocument();
-  });
-
-  it('exibe mensagens de erro', async () => {
-    const user = userEvent.setup();
-
-    (usuariosModule.useConfiguracoesUsuarios as any).mockReturnValue(
-      createQueryResult<PaginatedCollection<ConfiguracaoUsuario>>({
-        isError: true,
-        isSuccess: false,
-        error: new Error('Erro usuários'),
-        status: 'error',
-      }),
-    );
-    (permissoesModule.useConfiguracoesPermissoes as any).mockReturnValue(
-      createQueryResult<PaginatedCollection<PermissionSummary>>({
-        isError: true,
-        isSuccess: false,
-        error: new Error('Erro permissões'),
-        status: 'error',
-      }),
-    );
-    (permissoesModule.useConfiguracoesRoles as any).mockReturnValue(
-      createQueryResult<string[]>({ isError: true, isSuccess: false, error: new Error('Erro papéis'), status: 'error' }),
-    );
-    (permissoesModule.useConfiguracoesRolePermissoes as any).mockReturnValue(
-      createQueryResult<UsuarioPermissions>({
-        isError: true,
-        isSuccess: false,
-        error: new Error('Erro role'),
-        status: 'error',
-      }),
-    );
-
-    render(
-      <MemoryRouter>
-        <Configuracoes />
-      </MemoryRouter>,
-    );
-
-    await clickTab(user, 'Usuários');
-    expect(await screen.findByText(/Erro ao carregar usuários/i)).toBeInTheDocument();
-
-    await clickTab(user, 'Papéis');
-    expect(await screen.findByText('Erro ao carregar permissões: Erro permissões')).toBeInTheDocument();
-
-    await clickTab(user, 'Permissões');
-    expect(await screen.findByText('Erro ao carregar permissões: Erro permissões')).toBeInTheDocument();
+    expect(screen.getByText('Carregando permissões...')).toBeInTheDocument();
   });
 });

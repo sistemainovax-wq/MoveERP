@@ -1,7 +1,7 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
+import saveAs from 'file-saver';
 
 // Estender o tipo jsPDF para incluir autoTable
 declare module 'jspdf' {

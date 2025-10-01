@@ -76,7 +76,7 @@ const Configuracoes = () => {
 export default Configuracoes;
 
 // ---- Subcomponentes ----
-function UsuariosTab() {
+export function UsuariosTab() {
   const [form, setForm] = useState({ email: '', password: '', nome: '', papel: 'user' });
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -315,7 +315,7 @@ function UsuariosTab() {
   );
 }
 
-function PapeisTab() {
+export function PapeisTab() {
   const [selected, setSelected] = useState('');
   const [perms, setPerms] = useState<string[]>([]);
   const [permSearch, setPermSearch] = useState('');
@@ -462,7 +462,7 @@ function PapeisTab() {
   );
 }
 
-function PermissoesTab() {
+export function PermissoesTab() {
   const [form, setForm] = useState({ name: '', description: '' });
   const permissoesQuery = useConfiguracoesPermissoes({ limit: 200 });
   const createPermissao = useCreateConfiguracaoPermissao();
