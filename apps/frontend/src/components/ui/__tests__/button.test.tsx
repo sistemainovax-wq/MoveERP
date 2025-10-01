@@ -5,6 +5,6 @@ import { Button } from '../button';
 describe('Button component', () => {
   it('renders with provided text', () => {
     render(<Button>Click me</Button>);
-    expect(screen.getByRole('button')).toHaveTextContent('Click me');
+    expect(screen.getByRole('button', { name: /click me/i })).toBeInTheDocument();
   });
 });

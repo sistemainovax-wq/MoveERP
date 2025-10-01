@@ -326,15 +326,16 @@ function PapeisTab() {
   const permissoesQuery = useConfiguracoesPermissoes({ search: permSearch, page, limit });
   const permissoesPagination = usePermissionsPaginationInfo(permissoesQuery);
   const rolePermissoesQuery = useConfiguracoesRolePermissoes(selected);
+  const rolePermissions = rolePermissoesQuery?.data ?? [];
   const setRolePermissoes = useSetConfiguracoesRolePermissoes();
 
   useEffect(() => {
-    if (rolePermissoesQuery.data) {
-      setPerms(rolePermissoesQuery.data);
-    } else if (!selected) {
+    if (!selected) {
       setPerms([]);
+      return;
     }
-  }, [rolePermissoesQuery.data, selected]);
+    setPerms(Array.isArray(rolePermissions) ? rolePermissions : []);
+  }, [selected, rolePermissions]);
 
   const permissoes = permissoesQuery.data?.data ?? [];
   const grupos = useMemo(() => {

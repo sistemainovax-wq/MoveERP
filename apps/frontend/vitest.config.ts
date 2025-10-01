@@ -9,6 +9,17 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/__tests__/setup.ts'],
     css: true,
+    pool: 'threads',
+    maxThreads: 1,
+    minThreads: 1,
+    poolOptions: {
+      threads: {
+        singleThread: true,
+      },
+    },
+    sequence: {
+      concurrent: false,
+    },
   },
   resolve: {
     alias: {
