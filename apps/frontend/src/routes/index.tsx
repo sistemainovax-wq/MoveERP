@@ -41,12 +41,12 @@ export const AppRoutes = () => (
       <Route path="dashboard" element={<Dashboard />} />
 
       {/* Módulos principais */}
-      <BeneficiariasRoutes />
-      <FormulariosRoutes />
-      <FeaturesRoutes />
+      {BeneficiariasRoutes()}
+      {FormulariosRoutes()}
+      {FeaturesRoutes()}
 
       {/* Configurações */}
-      <ConfiguracoesRoute />
+      {ConfiguracoesRoute()}
 
       {/* Declarações e Recibos */}
       <Route path="declaracoes-recibos" element={<DeclaracoesReciboGeral />} />
