@@ -506,7 +506,7 @@ export class BeneficiariasRepository extends PostgresBaseRepository<Beneficiaria
   async arquivar(id: number): Promise<Beneficiaria> {
     const result = await this.query(
       `UPDATE beneficiarias
-         SET status = 'inativa',
+         SET status = 'INATIVO',
              arquivada_em = CURRENT_TIMESTAMP,
              updated_at = CURRENT_TIMESTAMP
        WHERE id = $1 AND deleted_at IS NULL
