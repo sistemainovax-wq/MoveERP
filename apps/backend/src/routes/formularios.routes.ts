@@ -765,12 +765,27 @@ router.get('/beneficiaria/:beneficiariaId', authenticateToken, async (req: Authe
       ${whereClause}
     `;
 
-    const [dataResult, totalResult] = await Promise.all([
+    const [dataResult, totalResult, statusBreakdown] = await Promise.all([
       pool.query(dataQuery, [...values, safeLimit, offset]),
       pool.query<{ total: number }>(countQuery, values),
+      pool.query<{ status: string | null; total: number }>(
+        `SELECT status, COUNT(*)::int AS total
+         FROM vw_formularios_beneficiaria
+         ${whereClause}
+         GROUP BY status`,
+        values
+      ),
     ]);
 
     const total = totalResult.rows[0]?.total ?? 0;
+    const statusFilters = statusBreakdown.rows.reduce<Record<string, number>>((acc, row) => {
+      const key = row.status ?? 'indefinido';
+      acc[key] = row.total;
+      return acc;
+    }, {});
+    const concluidos = statusFilters.concluido ?? 0;
+    const aprovados = statusFilters.aprovado ?? 0;
+    const pendentes = total - concluidos;
 
     res.json(
       successResponse({
@@ -781,6 +796,15 @@ router.get('/beneficiaria/:beneficiariaId', authenticateToken, async (req: Authe
           limit: safeLimit,
           total,
           hasMore: safePage * safeLimit < total,
+        },
+        meta: {
+          totais: {
+            total,
+            concluidos,
+            aprovados,
+            pendentes,
+          },
+          statusFilters,
         },
       })
     );

@@ -26,7 +26,8 @@ import {
   Upload,
   Trash2,
   MoreVertical,
-  Edit2
+  Edit2,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import useSocket from '@/hooks/useSocket';
@@ -898,6 +899,13 @@ export default function Feed() {
       .slice(0, 2);
   };
 
+  const extractTags = (text: string): string[] => {
+    if (!text) return [];
+    const matches = text.match(/#[A-Za-zÀ-ÿ0-9_-]+/g);
+    if (!matches) return [];
+    return Array.from(new Set(matches.map((tag) => tag.trim())));
+  };
+
   const getTipoConfig = (tipo: Post['tipo']) => {
     return tiposPost.find(t => t.value === tipo) || tiposPost[0];
   };
@@ -1307,6 +1315,7 @@ export default function Feed() {
           filteredPosts.map((post) => {
             const tipoConfig = getTipoConfig(post.tipo);
             const IconComponent = tipoConfig.icon;
+            const tags = extractTags(post.conteudo);
 
             return (
               <Card key={post.id} className="overflow-hidden">
@@ -1321,17 +1330,37 @@ export default function Feed() {
                       </Avatar>
                       <div>
                         <p className="font-semibold text-gray-900">{post.autor_nome}</p>
-                        <div className="flex items-center space-x-2">
-                          <Badge className={`${tipoConfig.color} text-xs`}>
-                            <IconComponent className="h-3 w-3 mr-1" />
-                            {tipoConfig.label}
-                          </Badge>
-                          <span className="text-xs text-gray-500">
-                            {formatDate(post.data_criacao)}
-                            {isPostEdited(post) && (
-                              <span className="ml-1 text-xs text-gray-400">(editado)</span>
-                            )}
-                          </span>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center space-x-2">
+                            <Badge className={`${tipoConfig.color} text-xs`}>
+                              <IconComponent className="h-3 w-3 mr-1" />
+                              {tipoConfig.label}
+                            </Badge>
+                            <span className="text-xs text-gray-500">
+                              {formatDate(post.data_criacao)}
+                              {isPostEdited(post) && (
+                                <span className="ml-1 text-xs text-gray-400">(editado)</span>
+                              )}
+                            </span>
+                          </div>
+                          {tipoConfig.objective && (
+                            <p className="flex items-center gap-1 text-xs text-gray-600">
+                              <Sparkles className="h-3 w-3 text-amber-500" />
+                              {tipoConfig.objective}
+                            </p>
+                          )}
+                          {tags.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-2">
+                              {tags.map((tag) => (
+                                <span
+                                  key={`${post.id}-${tag}`}
+                                  className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600"
+                                >
+                                  {tag}
+                                </span>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>

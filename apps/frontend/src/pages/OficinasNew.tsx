@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Plus, Users, Calendar, Clock, MapPin, Edit, Trash2, AlertCircle, CheckCircle, GraduationCap, User, Target } from "lucide-react";
+import { Plus, Users, Calendar, Clock, MapPin, Edit, Trash2, AlertCircle, CheckCircle, GraduationCap, User, Target, CheckSquare, UsersRound } from "lucide-react";
 import { formatDate } from '@/lib/dayjs';
 import { apiService } from '@/services/apiService';
 import { oficinasService } from '@/services/oficinas.service';
@@ -27,6 +27,7 @@ import {
   validateAndNormalizeOficina,
 } from '@/utils/oficinas';
 import type { Oficina, OficinaFormValues } from '@/types/oficinas';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 interface Projeto {
   id: number;
@@ -36,11 +37,14 @@ interface Projeto {
 }
 
 export default function OficinasNew() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingOficina, setEditingOficina] = useState<Oficina | null>(null);
   const [formValues, setFormValues] = useState<OficinaFormValues>(initialOficinaFormValues);
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [presencePrompt, setPresencePrompt] = useState<Oficina | null>(null);
 
   const oficinasQuery = useQuery({
     queryKey: ['oficinas', 'lista'],
@@ -60,6 +64,19 @@ export default function OficinasNew() {
     }
     return response.data;
   }, [oficinasQuery.data]);
+
+  useEffect(() => {
+    const action = searchParams.get('acao');
+    const oficinaId = Number(searchParams.get('oficina'));
+    if (action === 'registrar-presenca' && oficinaId) {
+      const target = oficinas.find((of) => of.id === oficinaId);
+      if (target) {
+        setPresencePrompt(target);
+      }
+    } else {
+      setPresencePrompt(null);
+    }
+  }, [searchParams, oficinas]);
 
   const createOficina = useCreateOficina();
   const updateOficina = useUpdateOficina(editingOficina?.id ?? 0);
@@ -159,6 +176,25 @@ export default function OficinasNew() {
       console.error('Erro ao baixar relatório de presenças:', error);
       setFormError('Erro ao gerar relatório de presenças');
     }
+  };
+
+  const handleRegistrarPresenca = (oficinaId: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set('acao', 'registrar-presenca');
+    params.set('oficina', String(oficinaId));
+    setSearchParams(params, { replace: true });
+  };
+
+  const handleVerParticipantes = (oficinaId: number) => {
+    navigate(`/participantes?oficina=${oficinaId}`);
+  };
+
+  const closePresencePrompt = () => {
+    const params = new URLSearchParams(searchParams);
+    params.delete('acao');
+    params.delete('oficina');
+    setSearchParams(params, { replace: true });
+    setPresencePrompt(null);
   };
 
   return (
@@ -430,6 +466,10 @@ export default function OficinasNew() {
               oficina.vagas_ocupadas
             );
             const vagasDisponiveis = getVagasDisponiveis(oficina.vagas_total, oficina.vagas_ocupadas);
+            const proximoEncontro = oficina.data_inicio ? formatDate(oficina.data_inicio, 'DD/MM/YYYY') : 'Data a definir';
+            const ocupacaoPercent = oficina.vagas_total > 0
+              ? Math.min(((oficina.vagas_ocupadas || 0) / oficina.vagas_total) * 100, 100)
+              : 0;
 
             return (
               <Card key={oficina.id} className="hover:shadow-md transition-shadow">
@@ -443,6 +483,16 @@ export default function OficinasNew() {
                       <CardDescription className="mt-2">
                         {oficina.descricao || 'Sem descrição disponível'}
                       </CardDescription>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">
+                          <Calendar className="h-3 w-3" />
+                          Próximo encontro: {proximoEncontro}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-800">
+                          <Users className="h-3 w-3" />
+                          {vagasDisponiveis} vagas livres
+                        </span>
+                      </div>
                     </div>
                     <div className="flex gap-1">
                       <Button
@@ -535,25 +585,76 @@ export default function OficinasNew() {
                   <div className="space-y-1">
                     <div className="flex justify-between text-xs text-muted-foreground">
                       <span>Ocupação</span>
-                      <span>{Math.round(((oficina.vagas_ocupadas || 0) / oficina.vagas_total) * 100)}%</span>
+                      <span>{Math.round(ocupacaoPercent)}%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-2">
                       <div
                         className="bg-primary h-2 rounded-full transition-all"
-                        style={{
-                          width: `${Math.min(((oficina.vagas_ocupadas || 0) / oficina.vagas_total) * 100, 100)}%`
-                        }}
+                        style={{ width: `${ocupacaoPercent}%` }}
                       ></div>
                     </div>
                     <div className="text-xs text-muted-foreground">
                       {vagasDisponiveis} vagas disponíveis
                     </div>
                   </div>
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => handleRegistrarPresenca(oficina.id)}
+                      className="flex items-center gap-2"
+                    >
+                      <CheckSquare className="h-4 w-4" />
+                      Registrar presença
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleVerParticipantes(oficina.id)}
+                      className="flex items-center gap-2"
+                    >
+                      <UsersRound className="h-4 w-4" />
+                      Ver participantes
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             );
           })}
         </div>
+      )}
+      {presencePrompt && (
+        <Dialog open onOpenChange={(open) => { if (!open) closePresencePrompt(); }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Registrar presença</DialogTitle>
+              <DialogDescription>
+                Escolha como deseja registrar a participação das beneficiárias na oficina "{presencePrompt.nome}".
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 text-sm text-muted-foreground">
+              <p>
+                Enquanto a nova tela de presenças está em desenvolvimento, você pode utilizar as opções abaixo para manter o acompanhamento atualizado.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button className="flex-1" onClick={() => { closePresencePrompt(); navigate('/relatorios'); }}>
+                  Abrir relatórios de presença
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => { closePresencePrompt(); navigate(`/participantes?oficina=${presencePrompt.id}`); }}
+                >
+                  Ir para participantes
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Dica: você também pode exportar a lista de presenças nos botões do cartão da oficina sempre que precisar.
+              </p>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

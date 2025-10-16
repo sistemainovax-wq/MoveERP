@@ -10,6 +10,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FeedbackBanner } from '@/components/ui/feedback-banner';
+import { useAuth } from '@/hooks/useAuth';
+import dayjs from 'dayjs';
 
 type Row = {
   id: number;
@@ -28,6 +30,14 @@ type Row = {
   base_legal?: string | null;
   evidencia?: string | null;
   dados?: any;
+};
+
+type FormStats = {
+  total: number;
+  concluidos: number;
+  pendentes: number;
+  aprovados: number;
+  statusFilters: Record<string, number>;
 };
 
 const FORM_TYPE_CONFIG: Record<
@@ -145,6 +155,20 @@ export default function FormulariosBeneficiaria() {
   const [totalRegistros, setTotalRegistros] = useState<number | null>(null);
   const [search, setSearch] = useState('');
   const [requestError, setRequestError] = useState<string | null>(null);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const [stats, setStats] = useState<FormStats>({
+    total: 0,
+    concluidos: 0,
+    pendentes: 0,
+    aprovados: 0,
+    statusFilters: {},
+  });
+
+  const { user } = useAuth();
+  const userId = (user as any)?.id ? String((user as any).id) : 'anon';
+  const preferencesKey = beneficiariaId ? `forms:filters:${userId}:${beneficiariaId}` : null;
+  const historyKey = `forms:search-history:${userId}`;
 
   const fetchFormularios = useCallback(
     async ({ targetPage = 1, append = false }: { targetPage?: number; append?: boolean } = {}) => {
@@ -183,11 +207,37 @@ export default function FormulariosBeneficiaria() {
         setPage(currentPage);
         setHasMore(Boolean(pagination.hasMore));
         setTotalRegistros(total);
+
+        if (!append && targetPage === 1) {
+          const aggregated: FormStats = {
+            total,
+            concluidos: resp.data?.meta?.totais?.concluidos ?? fetched.filter((row) => row.status === 'concluido').length,
+            pendentes: resp.data?.meta?.totais?.pendentes ?? fetched.filter((row) => row.status !== 'concluido').length,
+            aprovados: resp.data?.meta?.totais?.aprovados ?? fetched.filter((row) => row.status === 'aprovado').length,
+            statusFilters: resp.data?.meta?.statusFilters ?? fetched.reduce<Record<string, number>>((acc, row) => {
+              const statusKey = row.status ?? 'indefinido';
+              acc[statusKey] = (acc[statusKey] ?? 0) + 1;
+              return acc;
+            }, {}),
+          };
+          setStats(aggregated);
+        }
+
+        const trimmedSearch = search.trim();
+        if (!append && targetPage === 1 && trimmedSearch) {
+          setSearchHistory((prev) => {
+            const next = [trimmedSearch, ...prev.filter((term) => term !== trimmedSearch)].slice(0, 6);
+            if (historyKey) {
+              localStorage.setItem(historyKey, JSON.stringify(next));
+            }
+            return next;
+          });
+        }
       } finally {
         setLoading(false);
       }
     },
-    [beneficiariaId, tipo, statusFilter, origemFilter, inicio, fim]
+    [beneficiariaId, tipo, statusFilter, origemFilter, inicio, fim, search, historyKey]
   );
 
   useEffect(() => {
@@ -209,6 +259,108 @@ export default function FormulariosBeneficiaria() {
       }))
       .sort((a, b) => a.label.localeCompare(b.label, 'pt-BR'));
   }, [rows]);
+
+  useEffect(() => {
+    if (!historyKey) {
+      setSearchHistory([]);
+      return;
+    }
+    const storedHistory = localStorage.getItem(historyKey);
+    if (storedHistory) {
+      try {
+        const parsed = JSON.parse(storedHistory);
+        if (Array.isArray(parsed)) {
+          setSearchHistory(parsed);
+        }
+      } catch {
+        setSearchHistory([]);
+      }
+    } else {
+      setSearchHistory([]);
+    }
+  }, [historyKey]);
+
+  useEffect(() => {
+    if (!preferencesKey || preferencesLoaded) return;
+    try {
+      const stored = localStorage.getItem(preferencesKey);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed) {
+          if (typeof parsed.tipo === 'string') setTipo(parsed.tipo);
+          if (typeof parsed.statusFilter === 'string') setStatusFilter(parsed.statusFilter);
+          if (typeof parsed.origemFilter === 'string') setOrigemFilter(parsed.origemFilter);
+          if (typeof parsed.inicio === 'string') setInicio(parsed.inicio);
+          if (typeof parsed.fim === 'string') setFim(parsed.fim);
+        }
+      }
+    } catch {
+      // ignore parse errors
+    } finally {
+      setPreferencesLoaded(true);
+    }
+  }, [preferencesKey, preferencesLoaded]);
+
+  useEffect(() => {
+    if (!preferencesKey || !preferencesLoaded) return;
+    const payload = {
+      tipo,
+      statusFilter,
+      origemFilter,
+      inicio,
+      fim,
+    };
+    localStorage.setItem(preferencesKey, JSON.stringify(payload));
+  }, [preferencesKey, preferencesLoaded, tipo, statusFilter, origemFilter, inicio, fim]);
+
+  const quickStatusFilters = useMemo(
+    () => [
+      { label: 'Todos', value: 'todos' },
+      { label: 'Completos', value: 'completo' },
+      { label: 'Rascunhos', value: 'rascunho' },
+      { label: 'Aprovados', value: 'aprovado' },
+      { label: 'Revogados', value: 'revogado' },
+    ],
+    []
+  );
+
+  const applyDateRange = (range: 'hoje' | '7dias' | 'mes' | 'limpar' | '90dias') => {
+    switch (range) {
+      case 'hoje': {
+        const today = dayjs().format('YYYY-MM-DD');
+        setInicio(today);
+        setFim(today);
+        break;
+      }
+      case '7dias': {
+        setInicio(dayjs().subtract(7, 'day').format('YYYY-MM-DD'));
+        setFim(dayjs().format('YYYY-MM-DD'));
+        break;
+      }
+      case 'mes': {
+        setInicio(dayjs().startOf('month').format('YYYY-MM-DD'));
+        setFim(dayjs().endOf('month').format('YYYY-MM-DD'));
+        break;
+      }
+      case '90dias': {
+        setInicio(dayjs().subtract(90, 'day').format('YYYY-MM-DD'));
+        setFim(dayjs().format('YYYY-MM-DD'));
+        break;
+      }
+      default: {
+        setInicio('');
+        setFim('');
+      }
+    }
+    setPage(1);
+  };
+
+  const clearHistory = () => {
+    setSearchHistory([]);
+    if (historyKey) {
+      localStorage.removeItem(historyKey);
+    }
+  };
 
   const exportPdf = async (row: Row) => {
     try {
@@ -308,6 +460,29 @@ export default function FormulariosBeneficiaria() {
               )}
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Status rápido:</span>
+              {quickStatusFilters.map(({ label, value }) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  variant={statusFilter === value ? 'default' : 'outline'}
+                  onClick={() => setStatusFilter(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-muted-foreground">Período rápido:</span>
+              <Button size="sm" variant="outline" onClick={() => applyDateRange('hoje')}>Hoje</Button>
+              <Button size="sm" variant="outline" onClick={() => applyDateRange('7dias')}>Últimos 7 dias</Button>
+              <Button size="sm" variant="outline" onClick={() => applyDateRange('mes')}>Este mês</Button>
+              <Button size="sm" variant="outline" onClick={() => applyDateRange('90dias')}>Últimos 90 dias</Button>
+              <Button size="sm" variant="ghost" onClick={() => applyDateRange('limpar')}>Limpar período</Button>
+            </div>
+
             <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
               <Input
                 placeholder="Buscar no conteúdo (local)"
@@ -328,6 +503,25 @@ export default function FormulariosBeneficiaria() {
                 </Button>
               </div>
             </div>
+
+            {searchHistory.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">Buscas recentes:</span>
+                {searchHistory.map((term) => (
+                  <Button
+                    key={term}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setSearch(term)}
+                  >
+                    {term}
+                  </Button>
+                ))}
+                <Button size="sm" variant="ghost" onClick={clearHistory}>
+                  Limpar histórico
+                </Button>
+              </div>
+            )}
           </div>
 
           {totalRegistros !== null && (
