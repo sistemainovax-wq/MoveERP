@@ -1,0 +1,1 @@
+import{r}from"./react-vendor-BcJA8L0p.js";import{d as e,u as t}from"./react-router-c8thEUZv.js";const a=()=>{const{id:a}=e(),s=t();return r.useEffect(()=>{a&&s(`/beneficiarias/${a}?edit=true`,{replace:!0})},[a,s]),null};export{a as default};

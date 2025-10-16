@@ -25,26 +25,25 @@ export const OficinasService = {
       }
     });
 
-    const { data: payload } = await api.get<ApiResponse<ListOficinasPayload>>(
-      `/oficinas?${searchParams.toString()}`
-    );
+    const response = await api.get<ListOficinasPayload>(`/oficinas?${searchParams.toString()}`);
 
-    if (!payload?.success) {
+    if (!response.success) {
       return {
         success: false,
-        message: payload?.message,
+        message: response.message,
         data: [],
-        pagination: payload?.pagination,
+        pagination: response.pagination,
       } satisfies ApiResponse<Oficina[]>;
     }
 
-    const listData = payload.data;
+    const listData = response.data ?? { data: [], pagination: response.pagination };
+    const items = Array.isArray(listData.data) ? listData.data : [];
 
     return {
       success: true,
-      message: payload.message,
-      data: listData?.data ?? [],
-      pagination: listData?.pagination ?? payload.pagination,
+      message: response.message,
+      data: items,
+      pagination: listData.pagination ?? response.pagination,
     } satisfies ApiResponse<Oficina[]>;
   },
 

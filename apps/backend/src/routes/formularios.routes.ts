@@ -663,16 +663,127 @@ router.get('/', authenticateToken, async (req: AuthenticatedRequest, res): Promi
 // Agregador: listar todos os formulários (dedicados + genéricos) de uma beneficiária
 router.get('/beneficiaria/:beneficiariaId', authenticateToken, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
-    const { beneficiariaId } = req.params as any;
-      const [gen, ana, evo, ter, vis] = await Promise.all([
-        pool.query('SELECT id, tipo, beneficiaria_id, dados, status, created_at, usuario_id as created_by FROM formularios WHERE beneficiaria_id = $1', [beneficiariaId]),
-        pool.query(`SELECT id, 'anamnese' as tipo, beneficiaria_id, dados, created_at, created_by FROM anamnese_social WHERE beneficiaria_id = $1`, [beneficiariaId]),
-        pool.query(`SELECT id, 'ficha_evolucao' as tipo, beneficiaria_id, dados, created_at, created_by FROM ficha_evolucao WHERE beneficiaria_id = $1`, [beneficiariaId]),
-        pool.query(`SELECT id, 'termos_consentimento' as tipo, beneficiaria_id, dados, created_at, created_by, tipo as termo_categoria, versao_texto, decisao, base_legal, evidencia FROM termos_consentimento WHERE beneficiaria_id = $1`, [beneficiariaId]),
-        pool.query(`SELECT id, 'visao_holistica' as tipo, beneficiaria_id, dados, created_at, created_by FROM visao_holistica WHERE beneficiaria_id = $1`, [beneficiariaId])
-      ]);
-    const data = [...gen.rows, ...ana.rows, ...evo.rows, ...ter.rows, ...vis.rows].sort((a, b) => (new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-    res.json(successResponse({ data, total: data.length }));
+    const beneficiariaId = Number(req.params.beneficiariaId);
+    if (!Number.isInteger(beneficiariaId) || beneficiariaId <= 0) {
+      res.status(400).json(errorResponse('beneficiariaId inválido'));
+      return;
+    }
+
+    const {
+      tipo,
+      status,
+      origem,
+      inicio,
+      fim,
+      page = '1',
+      limit = '25',
+    } = (req.query ?? {}) as Record<string, string | string[]>;
+
+    const filters: string[] = ['beneficiaria_id = $1'];
+    const values: Array<string | number | Date> = [beneficiariaId];
+    let paramIndex = 2;
+
+    if (typeof tipo === 'string' && tipo.trim().length > 0 && tipo !== 'todos') {
+      filters.push(`tipo = $${paramIndex}`);
+      values.push(tipo.trim());
+      paramIndex += 1;
+    }
+
+    if (typeof status === 'string' && status.trim().length > 0) {
+      filters.push(`status = $${paramIndex}`);
+      values.push(status.trim());
+      paramIndex += 1;
+    }
+
+    if (typeof origem === 'string' && origem.trim().length > 0) {
+      filters.push(`origem = $${paramIndex}`);
+      values.push(origem.trim());
+      paramIndex += 1;
+    }
+
+    const parseDateParam = (input?: string | string[]) => {
+      if (typeof input !== 'string') return null;
+      const trimmed = input.trim();
+      if (!trimmed) return null;
+      const parsed = new Date(trimmed);
+      return Number.isNaN(parsed.getTime()) ? null : parsed;
+    };
+
+    const startDate = parseDateParam(inicio);
+    const endDate = parseDateParam(fim);
+
+    if (startDate) {
+      filters.push(`created_at >= $${paramIndex}`);
+      values.push(startDate);
+      paramIndex += 1;
+    }
+
+    if (endDate) {
+      filters.push(`created_at <= $${paramIndex}`);
+      values.push(endDate);
+      paramIndex += 1;
+    }
+
+    const pageNumber = Number.parseInt(Array.isArray(page) ? page[0] : page, 10);
+    const limitNumber = Number.parseInt(Array.isArray(limit) ? limit[0] : limit, 10);
+
+    const safePage = Number.isFinite(pageNumber) && pageNumber > 0 ? pageNumber : 1;
+    const safeLimitRaw = Number.isFinite(limitNumber) && limitNumber > 0 ? limitNumber : 25;
+    const safeLimit = Math.min(safeLimitRaw, 100);
+    const offset = (safePage - 1) * safeLimit;
+
+    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+
+    const dataQuery = `
+      SELECT
+        id,
+        beneficiaria_id,
+        tipo,
+        dados,
+        status,
+        observacoes,
+        created_at,
+        updated_at,
+        created_by,
+        created_by_name,
+        categoria,
+        origem,
+        termo_categoria,
+        versao_texto,
+        decisao,
+        base_legal,
+        evidencia
+      FROM vw_formularios_beneficiaria
+      ${whereClause}
+      ORDER BY created_at DESC
+      LIMIT $${paramIndex} OFFSET $${paramIndex + 1}
+    `;
+
+    const countQuery = `
+      SELECT COUNT(*)::int AS total
+      FROM vw_formularios_beneficiaria
+      ${whereClause}
+    `;
+
+    const [dataResult, totalResult] = await Promise.all([
+      pool.query(dataQuery, [...values, safeLimit, offset]),
+      pool.query<{ total: number }>(countQuery, values),
+    ]);
+
+    const total = totalResult.rows[0]?.total ?? 0;
+
+    res.json(
+      successResponse({
+        data: dataResult.rows,
+        total,
+        pagination: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          hasMore: safePage * safeLimit < total,
+        },
+      })
+    );
     return;
   } catch (error) {
     res.status(500).json(errorResponse('Erro ao listar formulários da beneficiária'));

@@ -14,7 +14,7 @@ import { formatDate } from '@/lib/dayjs';
 import { apiService } from '@/services/apiService';
 import { oficinasService } from '@/services/oficinas.service';
 import { Download } from 'lucide-react';
-import { useCreateOficina, useDeleteOficina, useOficinas, useOficinaResumo, useUpdateOficina } from '@/hooks/useOficinas';
+import { useCreateOficina, useDeleteOficina, useOficinaResumo, useUpdateOficina } from '@/hooks/useOficinas';
 import {
   formatDateForInput,
   getOficinaStatusMetadata,
@@ -41,12 +41,24 @@ export default function OficinasNew() {
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const oficinasQuery = useOficinas();
-  const oficinasResponse = oficinasQuery.data;
+  const oficinasQuery = useQuery({
+    queryKey: ['oficinas', 'lista'],
+    queryFn: async () => {
+      const response = await oficinasService.listar();
+      if (!response.success) {
+        throw new Error(response.message || 'Erro ao carregar oficinas');
+      }
+      return response;
+    },
+  });
+
   const oficinas = useMemo<Oficina[]>(() => {
-    if (!oficinasResponse || oficinasResponse.success === false) return [];
-    return Array.isArray(oficinasResponse.data) ? oficinasResponse.data : [];
-  }, [oficinasResponse]);
+    const response = oficinasQuery.data;
+    if (!response || !Array.isArray(response.data)) {
+      return [];
+    }
+    return response.data;
+  }, [oficinasQuery.data]);
 
   const createOficina = useCreateOficina();
   const updateOficina = useUpdateOficina(editingOficina?.id ?? 0);
@@ -67,12 +79,7 @@ export default function OficinasNew() {
   const isLoading = oficinasQuery.isLoading;
   const isRefetching = oficinasQuery.isRefetching;
   const showLoading = isLoading || isRefetching;
-  const backendListError = oficinasResponse && oficinasResponse.success === false ? oficinasResponse.message : undefined;
-  const listError = oficinasQuery.isError
-    ? (oficinasQuery.error as Error | undefined)
-    : backendListError
-    ? new Error(backendListError)
-    : undefined;
+  const listError = oficinasQuery.error instanceof Error ? oficinasQuery.error : undefined;
   const isSubmitting = createOficina.isPending || updateOficina.isPending;
 
   const handleSubmit = async (e: React.FormEvent) => {

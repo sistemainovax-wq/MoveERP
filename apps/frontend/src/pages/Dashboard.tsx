@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { useEffect, HTMLAttributes, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import { useDashboardStats, useDashboardActivities, useDashboardTasks, defaultDashboardStats } from "@/hooks/useDashboard";
+import { useDashboardStats, useDashboardActivities, useDashboardTasks, defaultDashboardStats, DashboardActivity } from "@/hooks/useDashboard";
 import { useToast } from "@/components/ui/use-toast";
 import { translateErrorMessage } from "@/lib/apiError";
 
@@ -52,6 +52,98 @@ const StatCard = ({
       </CardContent>
     </Card>
   );
+};
+
+const activityDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+});
+
+const ACTIVITY_DATE_FALLBACK = 'Data não disponível';
+
+const parseDateValue = (value: unknown): Date | null => {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  if (typeof value === 'number') {
+    const numericDate = new Date(value);
+    return Number.isNaN(numericDate.getTime()) ? null : numericDate;
+  }
+
+  if (typeof value !== 'string') {
+    if (value === undefined || value === null) {
+      return null;
+    }
+
+    const coerced = new Date(String(value));
+    return Number.isNaN(coerced.getTime()) ? null : coerced;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const candidates: string[] = [trimmed];
+
+  if (trimmed.includes(' ')) {
+    const withT = trimmed.replace(' ', 'T');
+    if (!candidates.includes(withT)) {
+      candidates.push(withT);
+    }
+  }
+
+  const ensureTimezone = (candidate: string) => {
+    const hasTimezone =
+      /[zZ]$/.test(candidate) ||
+      /[+-]\d{2}:?\d{2}$/.test(candidate);
+
+    if (hasTimezone) {
+      return candidate;
+    }
+
+    return `${candidate}Z`;
+  };
+
+  const extendedCandidates = candidates.flatMap((candidate) => {
+    const outputs = [candidate];
+    const withTimezone = ensureTimezone(candidate);
+    if (!outputs.includes(withTimezone)) {
+      outputs.push(withTimezone);
+    }
+    return outputs;
+  });
+
+  for (const candidate of extendedCandidates) {
+    const parsed = new Date(candidate);
+    if (!Number.isNaN(parsed.getTime())) {
+      return parsed;
+    }
+  }
+
+  return null;
+};
+
+const formatActivityDate = (activity: DashboardActivity): string => {
+  const record = activity as Record<string, unknown>;
+  const keysToCheck = ['time', 'created_at', 'createdAt', 'timestamp', 'created'];
+
+  let rawValue: unknown = null;
+  for (const key of keysToCheck) {
+    if (record[key] !== undefined && record[key] !== null && record[key] !== '') {
+      rawValue = record[key];
+      break;
+    }
+  }
+
+  const parsedDate = parseDateValue(rawValue);
+
+  if (!parsedDate) {
+    return ACTIVITY_DATE_FALLBACK;
+  }
+
+  return activityDateFormatter.format(parsedDate);
 };
 
 export default function Dashboard() {
@@ -189,7 +281,7 @@ export default function Dashboard() {
                       <p className="text-sm font-medium">{activity.type}</p>
                       <p className="text-xs text-muted-foreground">{activity.description}</p>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(activity.time).toLocaleDateString('pt-BR')}
+                        {formatActivityDate(activity)}
                       </p>
                     </div>
                   </div>

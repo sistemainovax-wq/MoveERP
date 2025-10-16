@@ -26,6 +26,8 @@ export interface DashboardActivity {
   type?: string;
   description?: string;
   time?: string | Date;
+  created_at?: string | Date;
+  createdAt?: string | Date;
   [key: string]: unknown;
 }
 
@@ -116,6 +118,35 @@ export function useDashboardStats(options?: StatsQueryOptions) {
 }
 
 export function useDashboardActivities(options?: ActivitiesQueryOptions) {
+  const normalizeActivities = (data: unknown): DashboardActivity[] => {
+    if (!Array.isArray(data)) {
+      return [];
+    }
+
+    return data.map((activity) => {
+      if (!activity || typeof activity !== 'object') {
+        return activity as DashboardActivity;
+      }
+
+      const record = activity as Record<string, unknown>;
+      const keysToCheck = ['time', 'created_at', 'createdAt', 'timestamp', 'created'];
+
+      let dateValue: unknown;
+      for (const key of keysToCheck) {
+        const candidate = record[key];
+        if (candidate !== undefined && candidate !== null && candidate !== '') {
+          dateValue = candidate;
+          break;
+        }
+      }
+
+      return {
+        ...record,
+        time: dateValue as DashboardActivity['time'],
+      } as DashboardActivity;
+    });
+  };
+
   return useQuery({
     queryKey: dashboardKeys.activities(),
     queryFn: async () => {
@@ -123,7 +154,7 @@ export function useDashboardActivities(options?: ActivitiesQueryOptions) {
       if (!response.success) {
         throw new Error(translateErrorMessage(response.message));
       }
-      return Array.isArray(response.data) ? response.data : [];
+      return normalizeActivities(response.data);
     },
     initialData: [],
     ...options,
@@ -155,4 +186,3 @@ export function useInvalidateDashboard() {
     invalidateTasks: () => queryClient.invalidateQueries({ queryKey: dashboardKeys.tasks() }),
   };
 }
-

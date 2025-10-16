@@ -1,0 +1,1 @@
+import{j as r}from"./ui-vendor-CLC74p-a.js";import t from"./Dashboard-CI4LiKUD.js";import"./react-vendor-BcJA8L0p.js";import"./index-fouGEVj5.js";import"./utils-Dyq5Ev4R.js";import"./lucide-CzjUqc3v.js";import"./data-BuELUcti.js";import"./react-router-c8thEUZv.js";import"./client-BuDYNxhE.js";function o(){return r.jsx(t,{})}export{o as default};
