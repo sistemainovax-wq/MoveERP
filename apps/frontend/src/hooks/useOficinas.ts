@@ -55,6 +55,7 @@ export const useCreateOficina = () => {
     mutationFn: (data: CreateOficinaDTO) => oficinasService.criar(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: oficinasKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['oficinas', 'lista'] });
       toast.success('Oficina criada com sucesso!');
     },
     onError: (error: Error) => {
@@ -72,6 +73,7 @@ export const useUpdateOficina = (id: number) => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: oficinasKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: oficinasKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['oficinas', 'lista'] });
       toast.success('Oficina atualizada com sucesso!');
     },
     onError: (error: Error) => {
@@ -88,6 +90,7 @@ export const useDeleteOficina = () => {
     mutationFn: (id: number) => oficinasService.excluir(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: oficinasKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: ['oficinas', 'lista'] });
       toast.success('Oficina excluída com sucesso!');
     },
     onError: (error: Error) => {

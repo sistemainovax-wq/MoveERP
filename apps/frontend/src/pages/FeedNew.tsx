@@ -73,10 +73,34 @@ interface Stats {
 }
 
 const tiposPost = [
-  { value: 'anuncio', label: 'Anúncio', icon: Megaphone, color: 'bg-blue-100 text-blue-800' },
-  { value: 'evento', label: 'Evento', icon: Calendar, color: 'bg-green-100 text-green-800' },
-  { value: 'noticia', label: 'Notícia', icon: Newspaper, color: 'bg-purple-100 text-purple-800' },
-  { value: 'conquista', label: 'Conquista', icon: Trophy, color: 'bg-yellow-100 text-yellow-800' }
+  {
+    value: 'anuncio',
+    label: 'Anúncio',
+    icon: Megaphone,
+    color: 'bg-blue-100 text-blue-800',
+    objective: 'Compartilhar comunicados rápidos e avisos importantes.'
+  },
+  {
+    value: 'evento',
+    label: 'Evento',
+    icon: Calendar,
+    color: 'bg-green-100 text-green-800',
+    objective: 'Convidar a comunidade para atividades e encontros.'
+  },
+  {
+    value: 'noticia',
+    label: 'Notícia',
+    icon: Newspaper,
+    color: 'bg-purple-100 text-purple-800',
+    objective: 'Atualizar a equipe com fatos e iniciativas relevantes.'
+  },
+  {
+    value: 'conquista',
+    label: 'Conquista',
+    icon: Trophy,
+    color: 'bg-yellow-100 text-yellow-800',
+    objective: 'Celebrar resultados das beneficiárias e da equipe.'
+  }
 ];
 
 // ...restante do código existente...

@@ -15,6 +15,7 @@ import { apiService } from '@/services/apiService';
 import { oficinasService } from '@/services/oficinas.service';
 import { Download } from 'lucide-react';
 import { useCreateOficina, useDeleteOficina, useOficinaResumo, useUpdateOficina } from '@/hooks/useOficinas';
+import { FeedbackBanner } from "@/components/ui/feedback-banner";
 import {
   formatDateForInput,
   getOficinaStatusMetadata,
@@ -363,6 +364,18 @@ export default function OficinasNew() {
         </Dialog>
       </div>
 
+      <FeedbackBanner
+        title="Precisa registrar uma oficina rapidamente?"
+        description={
+          <>
+            Utilize o botão <strong>Nova Oficina</strong> para iniciar um cadastro guiado.
+            Você pode editar ou registrar presenças diretamente nos cartões abaixo assim que as oficinas forem carregadas.
+          </>
+        }
+        variant="tip"
+        storageKey="banner-oficinas-orientacao"
+      />
+
       {success && (
         <Alert className="border-green-200 bg-green-50">
           <CheckCircle className="h-4 w-4 text-green-600" />
@@ -374,7 +387,7 @@ export default function OficinasNew() {
         <Alert variant="destructive" className="border-red-200 bg-red-50" data-testid="oficinas-error">
           <AlertCircle className="h-4 w-4 text-red-600" />
           <AlertDescription className="text-red-800">
-            {listError.message || 'Erro ao carregar oficinas'}
+            {listError.message || 'Não foi possível carregar as oficinas agora. Verifique sua conexão ou tente atualizar a página.'}
           </AlertDescription>
         </Alert>
       )}

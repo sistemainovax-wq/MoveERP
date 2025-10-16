@@ -7,6 +7,9 @@ import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { FeedbackBanner } from '@/components/ui/feedback-banner';
 
 type Row = {
   id: number;
@@ -141,12 +144,14 @@ export default function FormulariosBeneficiaria() {
   const [hasMore, setHasMore] = useState(false);
   const [totalRegistros, setTotalRegistros] = useState<number | null>(null);
   const [search, setSearch] = useState('');
+  const [requestError, setRequestError] = useState<string | null>(null);
 
   const fetchFormularios = useCallback(
     async ({ targetPage = 1, append = false }: { targetPage?: number; append?: boolean } = {}) => {
       if (!beneficiariaId) return;
       try {
         setLoading(true);
+        setRequestError(null);
 
         const params: Record<string, unknown> = {
           page: targetPage,
@@ -160,18 +165,24 @@ export default function FormulariosBeneficiaria() {
         if (fim) params.fim = fim;
 
         const resp = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, params);
-        if (resp.success && resp.data) {
-          const fetched: Row[] = resp.data.data ?? [];
-          setRows((prev) => (append ? [...prev, ...fetched] : fetched));
-
-          const pagination = resp.data.pagination ?? {};
-          const currentPage = pagination.page ?? targetPage;
-          const total = pagination.total ?? fetched.length;
-
-          setPage(currentPage);
-          setHasMore(Boolean(pagination.hasMore));
-          setTotalRegistros(total);
+        if (!resp.success) {
+          setRequestError(resp.message || 'Não foi possível carregar os formulários desta beneficiária.');
+          setRows((prev) => (append ? prev : []));
+          setHasMore(false);
+          setTotalRegistros(null);
+          return;
         }
+
+        const fetched: Row[] = resp.data?.data ?? [];
+        setRows((prev) => (append ? [...prev, ...fetched] : fetched));
+
+        const pagination = resp.data?.pagination ?? {};
+        const currentPage = pagination.page ?? targetPage;
+        const total = pagination.total ?? fetched.length;
+
+        setPage(currentPage);
+        setHasMore(Boolean(pagination.hasMore));
+        setTotalRegistros(total);
       } finally {
         setLoading(false);
       }
@@ -239,6 +250,13 @@ export default function FormulariosBeneficiaria() {
           <CardTitle>Formulários da Beneficiária</CardTitle>
         </CardHeader>
         <CardContent>
+          <FeedbackBanner
+            title="Dica rápida"
+            description="Filtre por tipo, status ou período para localizar formulários específicos. Você pode abrir o registro completo ou exportá-lo em PDF diretamente nos resultados."
+            variant="tip"
+            storageKey={`banner-formularios-${beneficiariaId}`}
+          />
+
           <div className="flex flex-col gap-3 mb-4">
             <div className="flex flex-col gap-2 md:flex-row md:items-center">
               <Select value={tipo} onValueChange={setTipo}>
@@ -315,6 +333,27 @@ export default function FormulariosBeneficiaria() {
           {totalRegistros !== null && (
             <div className="text-xs text-muted-foreground mb-3">
               {totalRegistros} {totalRegistros === 1 ? 'formulário' : 'formulários'} encontrados
+            </div>
+          )}
+
+          {requestError && (
+            <Alert variant="destructive" className="mb-4">
+              <AlertTitle>Erro ao carregar formulários</AlertTitle>
+              <AlertDescription>
+                {requestError} Tente atualizar a página ou ajustar os filtros aplicados.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {loading && rows.length === 0 && (
+            <div className="grid gap-2 mb-4">
+              {[1, 2, 3].map((index) => (
+                <div key={index} className="flex flex-col gap-2 rounded border border-border/60 bg-muted/30 p-3">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-32" />
+                  <Skeleton className="h-3 w-24" />
+                </div>
+              ))}
             </div>
           )}
 

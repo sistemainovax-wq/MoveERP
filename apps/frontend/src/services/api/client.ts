@@ -70,8 +70,17 @@ class ApiService {
       withCredentials: true, // envia cookies httpOnly
       headers: {
         'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
       },
     });
+
+    this.api.defaults.headers.get = {
+      ...(this.api.defaults.headers.get || {}),
+      'Cache-Control': 'no-cache',
+      Pragma: 'no-cache',
+      'If-None-Match': '',
+    };
 
     this.baseUrlOrigin = this.getBaseUrlOrigin(API_URL);
 
