@@ -34,22 +34,37 @@ export async function ensureUiLoggedIn(page: Page) {
     return;
   }
 
-  await page.goto('/');
-  await page.waitForLoadState('networkidle');
+  const csrfResponse = await page.request.get(`${NORMALIZED_API_BASE_URL}csrf-token`);
+  const { csrfToken } = (await csrfResponse.json()) as { csrfToken: string };
 
-  const alreadyInForm = await page.locator('input[name="email"]').isVisible().catch(() => false);
-  if (!alreadyInForm) {
-    const loginTrigger = page.locator('[data-testid="login-button"]');
-    if (await loginTrigger.isVisible().catch(() => false)) {
-      await loginTrigger.click();
-    } else {
-      await page.getByRole('button', { name: /entrar|login/i }).click();
-    }
+  const loginResponse = await page.request.post(`${NORMALIZED_API_BASE_URL}auth/login`, {
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF-Token': csrfToken,
+    },
+    data: {
+      email: TEST_EMAIL,
+      password: TEST_PASSWORD,
+      deviceId: `ui-${uniqueSuffix()}`,
+    },
+  });
+
+  if (!loginResponse.ok()) {
+    throw new Error(`Falha ao autenticar via UI (${loginResponse.status()})`);
   }
 
-  await page.fill('input[name="email"]', TEST_EMAIL);
-  await page.fill('input[name="password"]', TEST_PASSWORD);
-  await page.click('button[type="submit"]');
+  const { token, user } = (await loginResponse.json()) as { token: string; user: any };
+
+  await page.goto('/');
+  await page.evaluate(
+    ({ token, user }) => {
+      localStorage.setItem('auth_token', token);
+      localStorage.setItem('user', JSON.stringify(user));
+    },
+    { token, user }
+  );
+
+  await page.goto('/#/dashboard');
   await expect(page).toHaveURL(/.*dashboard/);
 }
 
