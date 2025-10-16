@@ -131,6 +131,12 @@ const STATUS_OPTIONS = [
   { value: 'revogado', label: 'Revogado' },
 ];
 
+const formatStatusLabel = (value: string) => {
+  const match = STATUS_OPTIONS.find((option) => option.value === value);
+  if (match) return match.label;
+  return value.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+};
+
 const ORIGEM_OPTIONS = [
   { value: 'todas', label: 'Todas as origens' },
   { value: 'formularios', label: 'Formulários genéricos' },
@@ -198,7 +204,14 @@ export default function FormulariosBeneficiaria() {
         }
 
         const fetched: Row[] = resp.data?.data ?? [];
-        setRows((prev) => (append ? [...prev, ...fetched] : fetched));
+        const meta = resp.data?.meta as { totais?: Partial<FormStats>; statusFilters?: Record<string, number> } | undefined;
+
+        setRows((prev) => {
+          const nextRows = append ? [...prev, ...fetched] : fetched;
+          const aggregated = buildStats(nextRows, meta && !append && targetPage === 1 ? meta : undefined);
+          setStats(aggregated);
+          return nextRows;
+        });
 
         const pagination = resp.data?.pagination ?? {};
         const currentPage = pagination.page ?? targetPage;
@@ -207,21 +220,6 @@ export default function FormulariosBeneficiaria() {
         setPage(currentPage);
         setHasMore(Boolean(pagination.hasMore));
         setTotalRegistros(total);
-
-        if (!append && targetPage === 1) {
-          const aggregated: FormStats = {
-            total,
-            concluidos: resp.data?.meta?.totais?.concluidos ?? fetched.filter((row) => row.status === 'concluido').length,
-            pendentes: resp.data?.meta?.totais?.pendentes ?? fetched.filter((row) => row.status !== 'concluido').length,
-            aprovados: resp.data?.meta?.totais?.aprovados ?? fetched.filter((row) => row.status === 'aprovado').length,
-            statusFilters: resp.data?.meta?.statusFilters ?? fetched.reduce<Record<string, number>>((acc, row) => {
-              const statusKey = row.status ?? 'indefinido';
-              acc[statusKey] = (acc[statusKey] ?? 0) + 1;
-              return acc;
-            }, {}),
-          };
-          setStats(aggregated);
-        }
 
         const trimmedSearch = search.trim();
         if (!append && targetPage === 1 && trimmedSearch) {
@@ -355,12 +353,42 @@ export default function FormulariosBeneficiaria() {
     setPage(1);
   };
 
-  const clearHistory = () => {
-    setSearchHistory([]);
-    if (historyKey) {
-      localStorage.removeItem(historyKey);
-    }
+const clearHistory = () => {
+  setSearchHistory([]);
+  if (historyKey) {
+    localStorage.removeItem(historyKey);
+  }
+};
+
+const buildStats = (dataset: Row[], meta?: { totais?: Partial<FormStats>; statusFilters?: Record<string, number> }): FormStats => {
+  if (meta?.totais) {
+    return {
+      total: meta.totais.total ?? dataset.length,
+      concluidos: meta.totais.concluidos ?? dataset.filter((row) => row.status === 'concluido').length,
+      pendentes: meta.totais.pendentes ?? dataset.filter((row) => row.status !== 'concluido').length,
+      aprovados: meta.totais.aprovados ?? dataset.filter((row) => row.status === 'aprovado').length,
+      statusFilters: meta.statusFilters ?? dataset.reduce<Record<string, number>>((acc, row) => {
+        const key = row.status ?? 'indefinido';
+        acc[key] = (acc[key] ?? 0) + 1;
+        return acc;
+      }, {}),
+    };
+  }
+
+  const statusFilters = dataset.reduce<Record<string, number>>((acc, row) => {
+    const key = row.status ?? 'indefinido';
+    acc[key] = (acc[key] ?? 0) + 1;
+    return acc;
+  }, {});
+
+  return {
+    total: dataset.length,
+    concluidos: statusFilters.concluido ?? 0,
+    pendentes: dataset.length - (statusFilters.concluido ?? 0),
+    aprovados: statusFilters.aprovado ?? 0,
+    statusFilters,
   };
+};
 
   const exportPdf = async (row: Row) => {
     try {
@@ -409,7 +437,46 @@ export default function FormulariosBeneficiaria() {
             storageKey={`banner-formularios-${beneficiariaId}`}
           />
 
+          <div className="grid gap-4 md:grid-cols-4 mb-4">
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">Total registrados</p>
+                <p className="text-2xl font-semibold text-foreground">{stats.total}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">Concluídos</p>
+                <p className="text-2xl font-semibold text-emerald-600">{stats.concluidos}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">Aprovados</p>
+                <p className="text-2xl font-semibold text-blue-600">{stats.aprovados}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4">
+                <p className="text-xs text-muted-foreground">Pendentes</p>
+                <p className="text-2xl font-semibold text-amber-600">{stats.pendentes}</p>
+              </CardContent>
+            </Card>
+          </div>
+
           <div className="flex flex-col gap-3 mb-4">
+            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              {Object.entries(stats.statusFilters).map(([statusKey, count]) => (
+                <span
+                  key={statusKey}
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-1 text-foreground"
+                >
+                  <span className="font-medium">{formatStatusLabel(statusKey)}</span>
+                  <span>{count}</span>
+                </span>
+              ))}
+            </div>
+
             <div className="flex flex-col gap-2 md:flex-row md:items-center">
               <Select value={tipo} onValueChange={setTipo}>
                 <SelectTrigger className="md:w-56"><SelectValue placeholder="Tipo" /></SelectTrigger>

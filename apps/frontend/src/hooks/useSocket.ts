@@ -255,6 +255,22 @@ const useSocket = (socketUrl?: string) => {
     };
   };
 
+  const addFeedEventListener = (
+    event: 'feed:new_post' | 'feed:new_comment',
+    callback: (payload: any) => void
+  ) => {
+    if (!socketRef.current) return () => {};
+
+    const handler = (payload: any) => callback(payload);
+    socketRef.current.on(event, handler);
+
+    return () => {
+      if (socketRef.current) {
+        socketRef.current.off(event, handler);
+      }
+    };
+  };
+
   // Função para verificar se usuário está online
   const isUserOnline = (userId: string) => {
     return onlineUsers.some(user => user.user_id === userId && user.online);
@@ -331,6 +347,7 @@ const useSocket = (socketUrl?: string) => {
     
     // Funções para listeners
     addMessageListener,
+    addFeedEventListener,
     addStatusListener,
     
     // Funções utilitárias

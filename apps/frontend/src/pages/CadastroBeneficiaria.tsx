@@ -10,6 +10,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { ArrowLeft, Save, UserPlus, Loader2 } from 'lucide-react';
 import { MaskedInput } from '@/components/form/MaskedInput';
 import { useBeneficiariaForm } from '@/hooks/useBeneficiariaForm';
+import { Stepper } from '@/components/ui/stepper';
+import { Progress } from '@/components/ui/progress';
 
 export default function CadastroBeneficiaria() {
   const navigate = useNavigate();
@@ -41,6 +43,29 @@ export default function CadastroBeneficiaria() {
     }
   }, []);
 
+  const steps = [
+    { label: 'Dados pessoais' },
+    { label: 'Endereço' },
+    { label: 'Contato' },
+    { label: 'Informações adicionais' },
+  ];
+
+  const requiredFields = ['nome_completo', 'cpf', 'data_nascimento', 'cep', 'cidade', 'estado', 'contato1'] as const;
+  const filledRequired = requiredFields.filter((field) => Boolean((formData as any)[field])).length;
+  const progressValue = Math.round((filledRequired / requiredFields.length) * 100);
+
+  const dadosPessoaisComplete = Boolean(formData.nome_completo && formData.cpf && formData.data_nascimento);
+  const enderecoComplete = Boolean(formData.cep && formData.endereco && formData.cidade && formData.estado);
+  const contatoComplete = Boolean(formData.contato1);
+  const infoAdicionaisComplete = Boolean(formData.programa_servico || formData.referencia);
+
+  const currentStep = (() => {
+    if (!dadosPessoaisComplete) return 0;
+    if (!enderecoComplete) return 1;
+    if (!contatoComplete) return 2;
+    return infoAdicionaisComplete ? steps.length - 1 : 3;
+  })();
+
   // Atalhos de teclado: salvar (Ctrl/Cmd+S), cancelar (Esc)
   const onKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -71,6 +96,22 @@ export default function CadastroBeneficiaria() {
           </p>
         </div>
       </div>
+
+      <Card className="shadow-soft">
+        <CardContent className="space-y-4 p-6">
+          <div>
+            <p className="text-sm text-muted-foreground mb-2">Etapas do cadastro</p>
+            <Stepper steps={steps} current={currentStep} />
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground mb-1">
+              <span>Progresso</span>
+              <span>{progressValue}%</span>
+            </div>
+            <Progress value={progressValue} aria-label="Progresso do formulário" />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Success Message */}
       {success && successMessage && (

@@ -65,6 +65,47 @@ export default function OficinasNew() {
     return response.data;
   }, [oficinasQuery.data]);
 
+  const oficinasStats = useMemo(() => {
+    if (!oficinas || oficinas.length === 0) {
+      return {
+        total: 0,
+        ativas: 0,
+        concluidas: 0,
+        pausadas: 0,
+        ocupacaoMedia: 0,
+      };
+    }
+
+    const total = oficinas.length;
+    let ativas = 0;
+    let concluidas = 0;
+    let pausadas = 0;
+    let ocupacao = 0;
+    let countOcupacao = 0;
+
+    oficinas.forEach((oficina) => {
+      if (oficina.status === 'ativa') ativas += 1;
+      if (oficina.status === 'concluida') concluidas += 1;
+      if (oficina.status === 'pausada') pausadas += 1;
+
+      if (typeof oficina.vagas_total === 'number' && oficina.vagas_total > 0) {
+        const ocupadas = typeof oficina.vagas_ocupadas === 'number' ? oficina.vagas_ocupadas : 0;
+        ocupacao += Math.min(ocupadas / oficina.vagas_total, 1);
+        countOcupacao += 1;
+      }
+    });
+
+    const ocupacaoMedia = countOcupacao > 0 ? Math.round((ocupacao / countOcupacao) * 100) : 0;
+
+    return {
+      total,
+      ativas,
+      concluidas,
+      pausadas,
+      ocupacaoMedia,
+    };
+  }, [oficinas]);
+
   useEffect(() => {
     const action = searchParams.get('acao');
     const oficinaId = Number(searchParams.get('oficina'));
@@ -412,6 +453,33 @@ export default function OficinasNew() {
         storageKey="banner-oficinas-orientacao"
       />
 
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Oficinas ativas</p>
+            <p className="text-2xl font-semibold text-primary">{oficinasStats.ativas}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Concluídas</p>
+            <p className="text-2xl font-semibold">{oficinasStats.concluidas}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Pausadas</p>
+            <p className="text-2xl font-semibold text-amber-600">{oficinasStats.pausadas}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground">Ocupação média</p>
+            <p className="text-2xl font-semibold text-emerald-600">{oficinasStats.ocupacaoMedia}%</p>
+          </CardContent>
+        </Card>
+      </div>
+
       {success && (
         <Alert className="border-green-200 bg-green-50">
           <CheckCircle className="h-4 w-4 text-green-600" />
@@ -616,6 +684,15 @@ export default function OficinasNew() {
                     >
                       <UsersRound className="h-4 w-4" />
                       Ver participantes
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => navigate(`/chat-interno?context=oficina&target=${oficina.id}`)}
+                      className="flex items-center gap-2"
+                    >
+                      <Users className="h-4 w-4" />
+                      Conversar com equipe
                     </Button>
                   </div>
                 </CardContent>

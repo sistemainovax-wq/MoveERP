@@ -109,7 +109,7 @@ const tiposPost = [
 export default function Feed() {
   const { isAdmin, profile, user } = useAuth();
   const { toast } = useToast();
-  const { socket, isConnected: isSockConnected } = useSocket();
+  const { socket, isConnected: isSockConnected, addFeedEventListener } = useSocket();
   
   const [posts, setPosts] = useState<(Post & { liked_by_user?: boolean })[]>([]);
   const [filteredPosts, setFilteredPosts] = useState<Post[]>([]);
@@ -909,6 +909,53 @@ export default function Feed() {
   const getTipoConfig = (tipo: Post['tipo']) => {
     return tiposPost.find(t => t.value === tipo) || tiposPost[0];
   };
+
+  useEffect(() => {
+    if (!socket) {
+      return;
+    }
+
+    const removeNewPost = addFeedEventListener('feed:new_post', (post: Post) => {
+      setPosts((prev) => {
+        const alreadyExists = prev.some((existing) => existing.id === post.id);
+        if (alreadyExists) return prev;
+        return [post, ...prev];
+      });
+      setFilteredPosts((prev) => {
+        const alreadyExists = prev.some((existing) => existing.id === post.id);
+        if (alreadyExists) return prev;
+        return [post, ...prev];
+      });
+      const tipoCfg = getTipoConfig(post.tipo);
+      toast({
+        title: 'Nova publicação no feed',
+        description: `${post.autor_nome} publicou um ${tipoCfg.label.toLowerCase()}.`,
+        duration: 4000,
+      });
+    });
+
+    const removeNewComment = addFeedEventListener('feed:new_comment', (payload: { postId: number; comment: Comment }) => {
+      setComments((prev) => {
+        const existing = prev[payload.postId] ?? [];
+        const alreadyExists = existing.some((comment) => comment.id === payload.comment.id);
+        if (alreadyExists) return prev;
+        return {
+          ...prev,
+          [payload.postId]: [...existing, payload.comment],
+        };
+      });
+      toast({
+        title: 'Novo comentário',
+        description: `${payload.comment.autor_nome} comentou em uma publicação.`,
+        duration: 3500,
+      });
+    });
+
+    return () => {
+      removeNewPost();
+      removeNewComment();
+    };
+  }, [socket, addFeedEventListener, toast]);
 
   if (loading) {
     return (
