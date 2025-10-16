@@ -1,10 +1,12 @@
-import { APIRequestContext, Page, expect } from '@playwright/test';
+import type { Playwright, APIRequestContext } from '@playwright/test';
+import { Page, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
 const TEST_EMAIL = process.env.E2E_TEST_EMAIL || 'e2e@assist.local';
 const TEST_PASSWORD = process.env.E2E_TEST_PASSWORD || 'e2e_password';
 
 const API_BASE_URL = process.env.PLAYWRIGHT_API_URL || 'http://127.0.0.1:3000/api';
+const NORMALIZED_API_BASE_URL = API_BASE_URL.endsWith('/') ? API_BASE_URL : `${API_BASE_URL}/`;
 
 export const uniqueSuffix = () => randomUUID().replace(/-/g, '').slice(0, 8);
 
@@ -51,16 +53,23 @@ export async function ensureUiLoggedIn(page: Page) {
   await expect(page).toHaveURL(/.*dashboard/);
 }
 
-export async function createAuthenticatedApiContext(request: APIRequestContext) {
-  const context = await request.newContext({
-    baseURL: API_BASE_URL,
-  });
+type ApiContextSource = Playwright | APIRequestContext;
 
-  const csrfResponse = await context.get('/csrf-token');
+const isPlaywright = (value: ApiContextSource): value is Playwright => {
+  return typeof (value as Playwright)?.request?.newContext === 'function';
+};
+
+export async function createAuthenticatedApiContext(source: ApiContextSource) {
+  const usingPlaywright = isPlaywright(source);
+  const context = usingPlaywright
+    ? await source.request.newContext({ baseURL: NORMALIZED_API_BASE_URL })
+    : source;
+
+  const csrfResponse = await context.get('csrf-token');
   const { csrfToken } = await csrfResponse.json();
 
   const deviceId = `playwright-${uniqueSuffix()}`;
-  const loginResponse = await context.post('/auth/login', {
+  const loginResponse = await context.post('auth/login', {
     headers: {
       'Content-Type': 'application/json',
       'X-CSRF-Token': csrfToken,
@@ -76,5 +85,13 @@ export async function createAuthenticatedApiContext(request: APIRequestContext) 
     throw new Error(`Falha ao autenticar via API (${loginResponse.status()})`);
   }
 
-  return { context, csrfToken };
+  return {
+    context,
+    csrfToken,
+    dispose: async () => {
+      if (usingPlaywright) {
+        await context.dispose();
+      }
+    }
+  };
 }

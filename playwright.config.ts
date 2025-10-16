@@ -26,7 +26,6 @@ export default defineConfig({
 
   use: {
     baseURL: BASE_URL,
-    storageState: 'tests/.auth/admin.json',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',

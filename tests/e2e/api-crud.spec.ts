@@ -1,18 +1,23 @@
 import { test, expect } from '@playwright/test';
-import { createAuthenticatedApiContext, uniqueSuffix } from './utils/session';
+import { createAuthenticatedApiContext, uniqueSuffix, generateCpfDigits } from './utils/session';
 
 test.describe('CRUD via API', () => {
+  test.describe.configure({ mode: 'serial' });
   let csrfToken: string;
   let api: Awaited<ReturnType<typeof createAuthenticatedApiContext>>['context'];
+  let dispose: (() => Promise<void>) | undefined;
 
-  test.beforeAll(async ({ request }) => {
-    const auth = await createAuthenticatedApiContext(request);
+  test.beforeAll(async ({ playwright }) => {
+    const auth = await createAuthenticatedApiContext(playwright);
     csrfToken = auth.csrfToken;
     api = auth.context;
+    dispose = auth.dispose;
   });
 
   test.afterAll(async () => {
-    await api.dispose();
+    if (dispose) {
+      await dispose();
+    }
   });
 
   const jsonHeaders = () => ({
@@ -21,7 +26,7 @@ test.describe('CRUD via API', () => {
   });
 
   test('Beneficiárias CRUD', async () => {
-    const cpf = `9${uniqueSuffix()}12`.padEnd(11, '3');
+    const cpf = generateCpfDigits();
     const payload = {
       nome_completo: `E2E Benef ${uniqueSuffix()}`,
       cpf,
@@ -30,7 +35,7 @@ test.describe('CRUD via API', () => {
       email: `benef-${uniqueSuffix()}@example.com`,
     };
 
-    const createResponse = await api.post('/beneficiarias', {
+    const createResponse = await api.post('beneficiarias', {
       headers: jsonHeaders(),
       data: payload,
     });
@@ -38,19 +43,19 @@ test.describe('CRUD via API', () => {
     const created = await createResponse.json();
     const id = created.data.id;
 
-    const updateResponse = await api.put(`/beneficiarias/${id}`, {
+    const updateResponse = await api.put(`beneficiarias/${id}`, {
       headers: jsonHeaders(),
       data: { telefone: '11888888888' },
     });
     expect(updateResponse.status()).toBe(200);
 
-    const archiveResponse = await api.patch(`/beneficiarias/${id}/arquivar`, {
+    const archiveResponse = await api.patch(`beneficiarias/${id}/arquivar`, {
       headers: jsonHeaders(),
       data: {},
     });
     expect(archiveResponse.status()).toBe(200);
 
-    const getResponse = await api.get(`/beneficiarias/${id}`);
+    const getResponse = await api.get(`beneficiarias/${id}`);
     expect(getResponse.status()).toBe(200);
     const data = await getResponse.json();
     expect(data.data.status).toBe('INATIVO');
@@ -65,7 +70,7 @@ test.describe('CRUD via API', () => {
       vagas_total: 12,
     };
 
-    const create = await api.post('/oficinas', {
+    const create = await api.post('oficinas', {
       headers: jsonHeaders(),
       data: payload,
     });
@@ -73,18 +78,18 @@ test.describe('CRUD via API', () => {
     const { data: oficina } = await create.json();
     const id = oficina.id;
 
-    const update = await api.put(`/oficinas/${id}`, {
+    const update = await api.put(`oficinas/${id}`, {
       headers: jsonHeaders(),
       data: { status: 'em_andamento', local: 'Sala Teste' },
     });
     expect(update.status()).toBe(200);
 
-    const list = await api.get('/oficinas');
+    const list = await api.get('oficinas');
     expect(list.status()).toBe(200);
     const listJson = await list.json();
     expect(Array.isArray(listJson.data.data)).toBeTruthy();
 
-    const remove = await api.delete(`/oficinas/${id}`, {
+    const remove = await api.delete(`oficinas/${id}`, {
       headers: { 'X-CSRF-Token': csrfToken },
     });
     expect(remove.status()).toBe(200);
@@ -99,7 +104,7 @@ test.describe('CRUD via API', () => {
       orcamento: 10000,
     };
 
-    const create = await api.post('/projetos', {
+    const create = await api.post('projetos', {
       headers: jsonHeaders(),
       data: payload,
     });
@@ -107,20 +112,20 @@ test.describe('CRUD via API', () => {
     const { data: projeto } = await create.json();
     const id = projeto.id;
 
-    const update = await api.put(`/projetos/${id}`, {
+    const update = await api.put(`projetos/${id}`, {
       headers: jsonHeaders(),
       data: { status: 'em_andamento', local_execucao: 'Sede Central' },
     });
     expect(update.status()).toBe(200);
 
-    const remove = await api.delete(`/projetos/${id}`, {
+    const remove = await api.delete(`projetos/${id}`, {
       headers: { 'X-CSRF-Token': csrfToken },
     });
     expect(remove.status()).toBe(200);
   });
 
   test('Feed CRUD', async () => {
-    const create = await api.post('/feed', {
+    const create = await api.post('feed', {
       headers: jsonHeaders(),
       data: {
         tipo: 'anuncio',
@@ -132,13 +137,13 @@ test.describe('CRUD via API', () => {
     const { data: post } = await create.json();
     const id = post.id;
 
-    const update = await api.put(`/feed/${id}`, {
+    const update = await api.put(`feed/${id}`, {
       headers: jsonHeaders(),
       data: { titulo: `Post atualizado ${uniqueSuffix()}` },
     });
     expect(update.status()).toBe(200);
 
-    const remove = await api.delete(`/feed/${id}`, {
+    const remove = await api.delete(`feed/${id}`, {
       headers: { 'X-CSRF-Token': csrfToken },
     });
     expect(remove.status()).toBe(200);

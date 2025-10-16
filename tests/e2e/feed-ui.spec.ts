@@ -8,15 +8,19 @@ import {
 test.describe('Feed - fluxo UI', () => {
   let csrfToken: string;
   let apiContext: Awaited<ReturnType<typeof createAuthenticatedApiContext>>['context'];
+  let dispose: (() => Promise<void>) | undefined;
 
-  test.beforeAll(async ({ request }) => {
-    const auth = await createAuthenticatedApiContext(request);
+  test.beforeAll(async ({ playwright }) => {
+    const auth = await createAuthenticatedApiContext(playwright);
     csrfToken = auth.csrfToken;
     apiContext = auth.context;
+    dispose = auth.dispose;
   });
 
   test.afterAll(async () => {
-    await apiContext.dispose();
+    if (dispose) {
+      await dispose();
+    }
   });
 
   test('deve criar e exibir novo post', async ({ page }) => {
