@@ -169,7 +169,10 @@ export default function Sidebar() {
   const location = useLocation();
   const { user, isAdmin } = useAuth();
 
-  const userRole = useMemo(() => normalizeRole(user?.papel), [user?.papel]);
+  const userRole = useMemo(
+    () => normalizeRole(user?.papel ?? user?.role ?? null),
+    [user?.papel, user?.role]
+  );
 
   const hasAccess = useCallback(
     (roles: Role[]) => {

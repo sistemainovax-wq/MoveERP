@@ -15,7 +15,8 @@ interface User {
   id: number;
   email: string;
   nome: string;
-  papel: string;
+  papel?: string;
+  role?: string;
   avatar_url?: string;
   ativo?: boolean;
   telefone?: string;
@@ -154,7 +155,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const isAdmin = !!(user?.papel && privilegedRoles.has(user.papel));
+  const rawRole = user?.papel ?? user?.role;
+  const normalizedRole = rawRole ? rawRole.toLowerCase() : undefined;
+  const isAdmin = !!(normalizedRole && privilegedRoles.has(normalizedRole));
 
   return (
     <AuthContext.Provider

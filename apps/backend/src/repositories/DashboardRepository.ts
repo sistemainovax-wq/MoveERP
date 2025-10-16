@@ -101,8 +101,20 @@ export class DashboardRepository {
         ORDER BY total_tarefas DESC
       `;
 
-      const result = await this.pool.query(query);
-      return result.rows;
+      try {
+        const result = await this.pool.query(query);
+        return result.rows;
+      } catch (error: any) {
+        // Se a view ainda não foi criada (ex.: ambientes novos), devolve fallback vazio
+        if (error?.code === '42P01') {
+          logger.warn(
+            'View view_tarefas_stats ausente; retornando tarefas vazias até que as migrações avançadas sejam aplicadas.'
+          );
+          return [];
+        }
+
+        throw error;
+      }
     });
   }
 

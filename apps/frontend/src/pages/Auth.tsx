@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,17 +50,14 @@ export default function Auth() {
     }
   }, [user, navigate, from]);
 
+  // Detecta ambiente dev p/ mostrar credenciais de exemplo
+  const isDev = Boolean(
+    (typeof import.meta !== "undefined" && (import.meta as any)?.env?.DEV) ||
+    (typeof process !== "undefined" && process.env?.NODE_ENV === "development")
+  );
+
   // se já logado, não renderiza nada (ou poderia <Navigate to={from} replace />)
   if (user) return null;
-
-  // Detecta ambiente dev p/ mostrar credenciais de exemplo
-  const isDev = useMemo(() => {
-    // Vite: import.meta.env.DEV / CRA: process.env.NODE_ENV === 'development'
-    // Fazemos um fallback seguro que funciona em ambos.
-    const viteDev = typeof import.meta !== "undefined" && (import.meta as any)?.env?.DEV;
-    const craDev = typeof process !== "undefined" && process.env?.NODE_ENV === "development";
-    return Boolean(viteDev || craDev);
-  }, []);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-primary p-4">
