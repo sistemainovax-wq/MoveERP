@@ -4,7 +4,7 @@ import { NotificationJob } from '../jobs/NotificationJob';
 import { ReminderJob } from '../jobs/ReminderJob';
 import { ReportJob } from '../jobs/ReportJob';
 import { CleanupJob } from '../jobs/CleanupJob';
-import type { JobConstructor } from '../types/Job';
+import type { Job } from '../types/Job';
 import type { JobPayloadMap, JobType } from '../types/jobRegistry';
 
 const LOCK_TTL = 60; // 60 segundos
@@ -25,7 +25,7 @@ interface EnqueueOptions {
 }
 
 export class QueueService {
-  private jobs: Map<JobType, JobConstructor<JobPayloadMap[JobType]>>;
+  private jobs: Map<JobType, () => Job<any>>;
   private isProcessing = false;
   private workerId: string;
 
@@ -38,10 +38,10 @@ export class QueueService {
   }
 
   private registerJobs() {
-    this.jobs.set('send_notification', NotificationJob);
-    this.jobs.set('send_reminder', ReminderJob);
-    this.jobs.set('generate_report', ReportJob);
-    this.jobs.set('cleanup_data', CleanupJob);
+    this.jobs.set('send_notification', () => new NotificationJob());
+    this.jobs.set('send_reminder', () => new ReminderJob());
+    this.jobs.set('generate_report', () => new ReportJob());
+    this.jobs.set('cleanup_data', () => new CleanupJob());
   }
 
   async enqueue<K extends JobType>(
@@ -65,7 +65,7 @@ export class QueueService {
           max_tentativas
         ) VALUES ($1, $2, $3, $4, $5)
         RETURNING id`,
-        [jobType, payload, priority, scheduledAt, maxRetries]
+        [jobType, payload as any, priority, scheduledAt, maxRetries]
       );
 
     } catch (error) {
@@ -149,12 +149,12 @@ export class QueueService {
 
   private async runJob<K extends JobType>(job: PersistedJob<K>): Promise<void> {
     try {
-      const JobClass = this.jobs.get(job.job_type);
-      if (!JobClass) {
+      const factory = this.jobs.get(job.job_type);
+      if (!factory) {
         throw new Error(`Job type ${job.job_type} não registrado`);
       }
 
-      const jobInstance = new JobClass();
+      const jobInstance = factory();
       await jobInstance.execute(job.payload);
 
       await db.none(

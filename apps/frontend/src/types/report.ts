@@ -72,10 +72,10 @@ export interface ReportTemplate {
   id: number;
   name: string;
   description?: string;
-  type: 'dashboard' | 'project' | 'form' | 'regional';
-  filters: FilterParams;
-  metrics: string[];
-  charts: Array<{
+  type: string;
+  filters?: FilterParams;
+  metrics?: string[];
+  charts?: Array<{
     type: 'line' | 'bar' | 'pie' | 'doughnut';
     title: string;
     description?: string;
@@ -88,8 +88,8 @@ export interface ReportTemplate {
     day?: number;
     recipients: string[];
   };
-  created_at: string;
-  updated_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ExportFormat {

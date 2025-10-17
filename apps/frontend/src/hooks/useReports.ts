@@ -23,10 +23,10 @@ export default function useReports() {
     });
   };
 
-  const getFormMetrics = (formId: number, filters?: FilterParams) => {
+  const getFormMetrics = (formKey: string, filters?: FilterParams) => {
     return useQuery({
-      queryKey: [REPORTS_CACHE_KEY, 'form', formId, filters],
-      queryFn: () => api.get<FormMetrics>(`/relatorios/formularios/${formId}`, { params: filters }),
+      queryKey: [REPORTS_CACHE_KEY, 'form', formKey, filters],
+      queryFn: () => api.get<FormMetrics>(`/relatorios/formularios/tipo/${formKey}`, { params: filters }),
       staleTime: 5 * 60 * 1000,
     });
   };
@@ -48,7 +48,7 @@ export default function useReports() {
   };
 
   const createTemplate = useMutation({
-    mutationFn: (template: Omit<ReportTemplate, 'id' | 'created_at' | 'updated_at'>) =>
+    mutationFn: (template: Partial<ReportTemplate>) =>
       api.post<ReportTemplate>('/relatorios/templates', template),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [REPORTS_CACHE_KEY, 'templates'] });
@@ -71,9 +71,11 @@ export default function useReports() {
   });
 
   const exportReport = async (templateId: number, format: ExportFormat) => {
-    const response = await api.post<Blob>(`/relatorios/export/${templateId}`, format, {
-      responseType: 'blob'
-    });
+    const response = await api.post<Blob>(
+      `/relatorios/export/${templateId}`,
+      { format: format.type, options: format.options },
+      { responseType: 'blob' }
+    );
 
     const blob = new Blob([response.data], {
       type: format.type === 'pdf' ? 'application/pdf' : 

@@ -8,7 +8,7 @@ export interface ReportJobPayload {
   options: {
     template: string;
     filters?: Record<string, unknown>;
-    format?: 'pdf' | 'excel';
+    format?: 'pdf' | 'excel' | 'csv';
     cacheTime?: number;
     compress?: boolean;
   };

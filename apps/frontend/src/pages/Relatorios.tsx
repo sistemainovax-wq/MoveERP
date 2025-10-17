@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarChart3, Download, FileText, Plus, Trash2 } from "lucide-react";
 import { api } from "@/services/api";
 
@@ -11,8 +12,21 @@ interface ReportTemplate {
   name: string;
   description?: string;
   type: string;
-  updated_at: string;
+  filters?: Record<string, unknown>;
+  updated_at?: string;
 }
+
+const TEMPLATE_OPTIONS = [
+  { value: 'beneficiarias_completo', label: 'Beneficiárias - Visão Completa' },
+  { value: 'participacao_oficinas', label: 'Participação em Oficinas' },
+  { value: 'produtividade_equipe', label: 'Produtividade da Equipe' },
+  { value: 'timeline_atividades', label: 'Linha do Tempo de Atividades' },
+];
+
+const TEMPLATE_LABELS = TEMPLATE_OPTIONS.reduce<Record<string, string>>((acc, option) => {
+  acc[option.value] = option.label;
+  return acc;
+}, {});
 
 export default function Relatorios() {
   const [templates, setTemplates] = useState<ReportTemplate[]>([]);
@@ -20,6 +34,7 @@ export default function Relatorios() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [templateType, setTemplateType] = useState<string>('beneficiarias_completo');
 
   const load = async () => {
     setLoading(true);
@@ -42,11 +57,13 @@ export default function Relatorios() {
       await api.post(`/relatorios/templates`, {
         name: name.trim(),
         description: description.trim() || undefined,
-        type: 'DASHBOARD',
-        metrics: []
+        type: templateType,
+        metrics: [],
+        filters: {}
       });
       setName("");
       setDescription("");
+      setTemplateType('beneficiarias_completo');
       await load();
     } finally {
       setCreating(false);
@@ -59,8 +76,12 @@ export default function Relatorios() {
     await load();
   };
 
-  const exportTemplate = async (id: number, format: 'pdf'|'csv'|'xlsx') => {
-    const response = await api.post<Blob>(`/relatorios/export/${id}`, { format }, { responseType: 'blob' });
+  const exportTemplate = async (template: ReportTemplate, format: 'pdf' | 'csv' | 'xlsx') => {
+    const response = await api.post<Blob>(
+      `/relatorios/export/${template.id}`,
+      { format, options: { filters: template.filters ?? {} } },
+      { responseType: 'blob' }
+    );
     const mimeTypes: Record<'pdf' | 'csv' | 'xlsx', string> = {
       pdf: 'application/pdf',
       csv: 'text/csv',
@@ -70,7 +91,7 @@ export default function Relatorios() {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `relatorio_${id}.${format}`;
+    a.download = `relatorio_${template.id}.${format}`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -100,6 +121,21 @@ export default function Relatorios() {
               <Label>Nome</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex: Relatório Mensal" />
             </div>
+            <div>
+              <Label>Fonte de dados</Label>
+              <Select value={templateType} onValueChange={setTemplateType}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  {TEMPLATE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="md:col-span-2">
               <Label>Descrição</Label>
               <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descrição opcional" />
@@ -118,16 +154,19 @@ export default function Relatorios() {
               <div key={t.id} className="p-4 flex items-center justify-between gap-3">
                 <div>
                   <div className="font-medium">{t.name}</div>
-                  <div className="text-xs text-muted-foreground">{t.description || 'Sem descrição'} • Atualizado em {new Date(t.updated_at).toLocaleString('pt-BR')}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {TEMPLATE_LABELS[t.type] || t.type} • {t.description || 'Sem descrição'} • Atualizado em{' '}
+                    {t.updated_at ? new Date(t.updated_at).toLocaleString('pt-BR') : '—'}
+                  </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t.id, 'pdf')}>
+                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t, 'pdf')}>
                     <Download className="h-4 w-4 mr-1" /> PDF
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t.id, 'csv')}>
+                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t, 'csv')}>
                     <Download className="h-4 w-4 mr-1" /> CSV
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t.id, 'xlsx')}>
+                  <Button variant="outline" size="sm" onClick={() => exportTemplate(t, 'xlsx')}>
                     <Download className="h-4 w-4 mr-1" /> Excel
                   </Button>
                   <Button variant="destructive" size="sm" onClick={() => removeTemplate(t.id)}>

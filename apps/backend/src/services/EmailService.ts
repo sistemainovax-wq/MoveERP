@@ -16,6 +16,9 @@ interface EmailOptions {
   }>;
 }
 
+const getErrorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
 export class EmailService {
   private transporter: nodemailer.Transporter;
   private rateLimiter: RateLimiter;
@@ -78,14 +81,15 @@ export class EmailService {
       });
 
     } catch (error) {
+      const message = getErrorMessage(error);
       logger.error('Erro ao enviar email', {
         to,
         subject,
         template,
-        error: error.message
+        error: message
       });
       
-      throw error;
+      throw error instanceof Error ? error : new Error(message);
     }
   }
 
@@ -105,12 +109,13 @@ export class EmailService {
       });
 
     } catch (error) {
+      const message = getErrorMessage(error);
       logger.error('Erro ao enviar notificação por email', {
         notificationId: notification.id,
-        error: error.message
+        error: message
       });
       
-      throw error;
+      throw error instanceof Error ? error : new Error(message);
     }
   }
 
@@ -119,9 +124,10 @@ export class EmailService {
       try {
         await this.sendNotification(notification);
       } catch (error) {
+        const message = getErrorMessage(error);
         logger.error('Erro ao enviar notificação em lote', {
           notificationId: notification.id,
-          error: error.message
+          error: message
         });
       }
     });
