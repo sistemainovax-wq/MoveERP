@@ -1,5 +1,5 @@
 import WebSocket, { WebSocketServer } from 'ws';
-import { IncomingMessage } from 'http';
+import { type IncomingMessage } from 'http';
 import { authService } from '../services';
 import type { TokenPayload } from './auth.service';
 import { loggerService } from '../services/logger';

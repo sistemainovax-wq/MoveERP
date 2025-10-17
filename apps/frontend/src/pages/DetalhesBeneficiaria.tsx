@@ -76,7 +76,7 @@ interface AtividadeCategoryStyle {
 }
 
 const ATIVIDADES_LIMIT = 10;
-const EXPORTABLE_ATIVIDADE_TYPES = new Set(['anamnese', 'ficha_evolucao', 'termos_consentimento', 'visao_holistica']);
+const EXPORTABLE_ATIVIDADE_TYPES = new Set(['anamnese', 'ficha_evolucao', 'termos_consentimento', 'visao_holistica', 'roda_vida']);
 
 const atividadeCategoryStyles: Record<AtividadeCategory, AtividadeCategoryStyle> = {
   formularios: {
@@ -366,6 +366,12 @@ export default function DetalhesBeneficiaria() {
         break;
       case 'visao_holistica':
         navigate(`/beneficiarias/${id}/formularios/visao-holistica`);
+        break;
+      case 'roda_vida':
+        navigate(`/beneficiarias/${id}/formularios/roda-vida`);
+        break;
+      case 'plano_acao':
+        navigate(`/beneficiarias/${id}/formularios/plano-acao`);
         break;
       default:
         navigate(`/beneficiarias/${id}/formularios`);

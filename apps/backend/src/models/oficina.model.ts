@@ -1,4 +1,4 @@
-import { BaseEntity } from '../repositories/base.repository';
+import { type BaseEntity } from '../repositories/base.repository';
 
 export interface Oficina extends BaseEntity {
     nome: string;

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import bcrypt from 'bcryptjs';
-import jwt, { SignOptions, type JwtPayload } from 'jsonwebtoken';
+import jwt, { type SignOptions, type JwtPayload } from 'jsonwebtoken';
 
 import { env } from '../config/env';
 import ms from 'ms';

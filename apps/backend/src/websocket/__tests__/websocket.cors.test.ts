@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import jwt from 'jsonwebtoken';
-import { io as createClient, Socket } from 'socket.io-client';
+import { io as createClient, type Socket } from 'socket.io-client';
 import type { Pool } from 'pg';
 
 jest.mock('../../lib/redis', () => ({
@@ -19,8 +19,8 @@ jest.mock('../../lib/redis', () => ({
 }));
 
 describe('WebSocket CORS configuration', () => {
-  let WebSocketServer: typeof import('../server').WebSocketServer;
-  let config: typeof import('../../config').config;
+  let WebSocketServer: any;
+  let config: any;
   const userPayload = {
     id: 'user-123',
     nome: 'Usuária Teste',

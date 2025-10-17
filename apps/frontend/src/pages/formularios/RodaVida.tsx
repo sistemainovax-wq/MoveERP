@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,8 +64,9 @@ export default function RodaVida() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
+  const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
   const [formData, setFormData] = useState<Partial<RodaVidaData>>({
-    beneficiaria_id: parseInt(id || '0'),
+    beneficiaria_id: beneficiariaId,
     // Inicializar todas as áreas com 5 (neutro)
     saude_fisica: 5,
     saude_mental: 5,
@@ -91,6 +92,17 @@ export default function RodaVida() {
     }
   }, [id]);
 
+  useEffect(() => {
+    if (beneficiariaId) {
+      setFormData((prev) => ({
+        ...prev,
+        beneficiaria_id: beneficiariaId,
+      }));
+    }
+  }, [beneficiariaId]);
+
+  const [registroExistenteId, setRegistroExistenteId] = useState<number | null>(null);
+
   const carregarBeneficiaria = async () => {
     try {
       const response = await apiService.getBeneficiaria(id!);
@@ -104,19 +116,68 @@ export default function RodaVida() {
 
   const carregarRodaVida = async () => {
     try {
-      const response = await apiService.get(`/formularios/roda-vida/${id}`);
-      if (response.success && response.data) {
-        setFormData(response.data);
+      if (!beneficiariaId) return;
+
+      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
+        tipo: 'roda_vida',
+        page: 1,
+        limit: 1,
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Erro ao carregar Roda da Vida');
+      }
+
+      const registrosRaw = response.data;
+      const registros =
+        Array.isArray(registrosRaw?.data) ? registrosRaw.data :
+        Array.isArray(registrosRaw) ? registrosRaw :
+        [];
+
+      if (registros.length > 0) {
+        const registro = registros[0];
+        const dados = (registro?.dados || {}) as Partial<RodaVidaData>;
+        setRegistroExistenteId(Number(registro.id) || null);
+        setFormData({
+          ...dados,
+          beneficiaria_id: beneficiariaId,
+          areas_prioritarias: Array.isArray(dados?.areas_prioritarias) ? dados.areas_prioritarias : [],
+        });
+      } else {
+        setRegistroExistenteId(null);
       }
     } catch (error) {
       console.log('Roda da Vida não encontrada, criando nova');
+      setRegistroExistenteId(null);
     }
   };
 
   const salvarRodaVida = async () => {
     try {
       setLoading(true);
-      const response = await formulariosApi.createFormulario('roda-vida', formData);
+      if (!beneficiariaId) {
+        throw new Error('ID da beneficiária inválido');
+      }
+
+      const { beneficiaria_id: _, ...dados } = formData;
+      const payloadDados = {
+        ...dados,
+      };
+
+      let response;
+      if (registroExistenteId) {
+        response = await formulariosApi.updateFormulario('roda-vida', registroExistenteId, {
+          dados: payloadDados,
+        });
+      } else {
+        response = await formulariosApi.createFormulario('roda-vida', {
+          beneficiaria_id: beneficiariaId,
+          dados: payloadDados,
+        });
+        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
+          setRegistroExistenteId((response.data as any).id);
+        }
+      }
 
       if (response.success) {
         navigate(`/beneficiarias/${id}`);

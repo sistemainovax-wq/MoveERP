@@ -1,5 +1,5 @@
-import { GenericContainer, StartedTestContainer } from 'testcontainers';
-import { Pool, PoolConfig } from 'pg';
+import { GenericContainer, type StartedTestContainer } from 'testcontainers';
+import { Pool, type PoolConfig } from 'pg';
 import path from 'path';
 import fs from 'fs';
 import { factory } from 'factory-girl';

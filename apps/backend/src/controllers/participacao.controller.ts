@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { type Request, Response, type NextFunction } from 'express';
 import { loggerService } from '../services/logger';
 import { AppError, ValidationError } from '../utils';
 import { ParticipacaoService } from '../services/participacao.service';

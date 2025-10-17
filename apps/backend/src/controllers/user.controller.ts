@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { type Request, type Response } from 'express';
 import { loggerService } from '../services/logger';
 
 class UserController {

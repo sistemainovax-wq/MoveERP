@@ -1,5 +1,5 @@
 import { stringify } from 'csv-stringify';
-import { ReportTemplate } from '../types/report';
+import { type ReportTemplate } from '../types/report';
 
 export async function generateCSV(data: any, template: ReportTemplate, options?: any): Promise<Buffer> {
   return new Promise((resolve, reject) => {

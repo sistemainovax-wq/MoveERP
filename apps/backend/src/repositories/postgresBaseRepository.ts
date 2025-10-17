@@ -1,5 +1,5 @@
-import { Pool, PoolClient, QueryResult } from 'pg';
-import { BaseRepository } from './interfaces/baseRepository';
+import { type Pool, type PoolClient, type QueryResult } from 'pg';
+import { type BaseRepository } from './interfaces/baseRepository';
 import { DatabaseError, NotFoundError } from '../utils';
 
 export abstract class PostgresBaseRepository<T> implements BaseRepository<T> {

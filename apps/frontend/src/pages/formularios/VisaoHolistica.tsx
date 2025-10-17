@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,8 +7,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import { ArrowLeft, Eye, Target, TrendingUp, AlertCircle, CheckCircle, Brain, Heart, Users } from 'lucide-react';
+import { ArrowLeft, Eye, Target, TrendingUp, AlertCircle, CheckCircle, Brain, Heart, Users, Loader2 } from 'lucide-react';
 import { apiService, formulariosApi } from '@/services/apiService';
+import { formatDate } from '@/lib/dayjs';
 
 interface VisaoHolistica {
   beneficiaria_id: number;
@@ -87,32 +88,75 @@ interface VisaoHolistica {
   profissional_responsavel: string;
 }
 
+interface VisaoHolisticaRegistro {
+  id: number;
+  dados?: Partial<VisaoHolistica>;
+  created_at?: string | null;
+  created_by_name?: string | null;
+}
+
+const createDefaultVisaoData = (beneficiariaId: number): Partial<VisaoHolistica> => ({
+  beneficiaria_id: beneficiariaId,
+  data_avaliacao: new Date().toISOString().split('T')[0],
+  profissional_responsavel: 'Usuário Logado',
+  saude_fisica: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  saude_mental: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  relacionamentos: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  educacao_aprendizagem: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  trabalho_carreira: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  situacao_financeira: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  habitacao_moradia: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  seguranca_protecao: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
+  avaliacao_complexidade: 'media',
+  nivel_autonomia: 5,
+  potencial_desenvolvimento: 5,
+  motivacao_mudanca: 5,
+  suporte_familiar_social: 5,
+  pontos_fortes_gerais: '',
+  areas_prioritarias_desenvolvimento: '',
+  objetivos_curto_prazo: '',
+  objetivos_medio_prazo: '',
+  objetivos_longo_prazo: '',
+  estrategias_intervencao: '',
+  recursos_necessarios: '',
+  apoios_identificados: '',
+  observacoes_profissional: '',
+  recomendacoes_encaminhamentos: '',
+  data_proxima_avaliacao: '',
+});
+
+const mergeVisaoDados = (beneficiariaId: number, dados?: Partial<VisaoHolistica>): Partial<VisaoHolistica> => {
+  const base = createDefaultVisaoData(beneficiariaId);
+  if (!dados) return base;
+
+  return {
+    ...base,
+    ...dados,
+    beneficiaria_id: beneficiariaId,
+    saude_fisica: { ...base.saude_fisica!, ...(dados.saude_fisica || {}) },
+    saude_mental: { ...base.saude_mental!, ...(dados.saude_mental || {}) },
+    relacionamentos: { ...base.relacionamentos!, ...(dados.relacionamentos || {}) },
+    educacao_aprendizagem: { ...base.educacao_aprendizagem!, ...(dados.educacao_aprendizagem || {}) },
+    trabalho_carreira: { ...base.trabalho_carreira!, ...(dados.trabalho_carreira || {}) },
+    situacao_financeira: { ...base.situacao_financeira!, ...(dados.situacao_financeira || {}) },
+    habitacao_moradia: { ...base.habitacao_moradia!, ...(dados.habitacao_moradia || {}) },
+    seguranca_protecao: { ...base.seguranca_protecao!, ...(dados.seguranca_protecao || {}) },
+  };
+};
+
 export default function VisaoHolistica() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
   const [loading, setLoading] = useState(false);
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dimensoes' | 'sintese' | 'profissional'>('dimensoes');
-  
-  const [visaoData, setVisaoData] = useState<Partial<VisaoHolistica>>({
-    beneficiaria_id: parseInt(id || '0'),
-    data_avaliacao: new Date().toISOString().split('T')[0],
-    profissional_responsavel: 'Usuário Logado',
-    saude_fisica: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    saude_mental: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    relacionamentos: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    educacao_aprendizagem: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    trabalho_carreira: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    situacao_financeira: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    habitacao_moradia: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    seguranca_protecao: { nivel: 5, observacoes: '', principais_desafios: '', potencialidades: '' },
-    avaliacao_complexidade: 'media',
-    nivel_autonomia: 5,
-    potencial_desenvolvimento: 5,
-    motivacao_mudanca: 5,
-    suporte_familiar_social: 5
-  });
+  const [visaoData, setVisaoData] = useState<Partial<VisaoHolistica>>(createDefaultVisaoData(beneficiariaId));
+  const [visoes, setVisoes] = useState<VisaoHolisticaRegistro[]>([]);
+  const [visoesLoading, setVisoesLoading] = useState(false);
+  const [visoesError, setVisoesError] = useState<string | null>(null);
+  const [selectedVisaoId, setSelectedVisaoId] = useState<number | 'nova'>('nova');
 
   const dimensoes = [
     { key: 'saude_fisica', label: 'Saúde Física', icon: Heart, color: 'text-red-500' },
@@ -130,6 +174,84 @@ export default function VisaoHolistica() {
       carregarBeneficiaria();
     }
   }, [id]);
+
+  useEffect(() => {
+    setVisaoData(createDefaultVisaoData(beneficiariaId));
+    setSelectedVisaoId('nova');
+  }, [beneficiariaId]);
+
+  const carregarVisoes = useCallback(async (focusId?: number | 'nova') => {
+    if (!beneficiariaId) {
+      setVisoes([]);
+      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      setSelectedVisaoId('nova');
+      return;
+    }
+
+    try {
+      setVisoesLoading(true);
+      setVisoesError(null);
+      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
+        tipo: 'visao_holistica',
+        page: 1,
+        limit: 25,
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Erro ao carregar histórico de visões holísticas');
+      }
+
+      const registrosRaw = response.data;
+      const registros = Array.isArray(registrosRaw?.data)
+        ? registrosRaw.data
+        : Array.isArray(registrosRaw)
+          ? registrosRaw
+          : [];
+
+      const parsed: VisaoHolisticaRegistro[] = registros
+        .map((registro: any) => ({
+          id: Number(registro.id),
+          dados: registro.dados || {},
+          created_at: registro.created_at ?? null,
+          created_by_name: registro.created_by_name ?? null,
+        }))
+        .filter((item) => Number.isFinite(item.id));
+
+      setVisoes(parsed);
+
+      let nextSelection: number | 'nova' = 'nova';
+      if (focusId && focusId !== 'nova') {
+        const exists = parsed.find((registro) => registro.id === focusId);
+        if (exists) {
+          nextSelection = exists.id;
+        }
+      } else if (focusId === 'nova') {
+        nextSelection = 'nova';
+      } else if (parsed.length > 0) {
+        nextSelection = parsed[0].id;
+      }
+
+      if (nextSelection === 'nova') {
+        setVisaoData(createDefaultVisaoData(beneficiariaId));
+      } else {
+        const registroSelecionado = parsed.find((registro) => registro.id === nextSelection);
+        setVisaoData(mergeVisaoDados(beneficiariaId, registroSelecionado?.dados));
+      }
+
+      setSelectedVisaoId(nextSelection);
+    } catch (err) {
+      setVisoes([]);
+      setSelectedVisaoId('nova');
+      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      setVisoesError((err as Error).message || 'Não foi possível carregar o histórico.');
+    } finally {
+      setVisoesLoading(false);
+    }
+  }, [beneficiariaId]);
+
+  useEffect(() => {
+    carregarVisoes();
+  }, [carregarVisoes]);
 
   const carregarBeneficiaria = async () => {
     try {
@@ -162,10 +284,36 @@ export default function VisaoHolistica() {
   const salvarVisaoHolistica = async () => {
     try {
       setLoading(true);
-      const response = await formulariosApi.createFormulario('visao-holistica', visaoData);
+      if (!beneficiariaId) {
+        throw new Error('ID da beneficiária inválido');
+      }
+
+      const { beneficiaria_id: _, ...dados } = visaoData;
+      const payloadDados = {
+        ...dados,
+      };
+
+      let response;
+      let novoId: number | undefined;
+
+      if (selectedVisaoId === 'nova') {
+        response = await formulariosApi.createFormulario('visao-holistica', {
+          beneficiaria_id: beneficiariaId,
+          dados: payloadDados,
+        });
+        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
+          novoId = (response.data as any).id;
+        }
+      } else {
+        response = await formulariosApi.updateFormulario('visao-holistica', selectedVisaoId, {
+          dados: payloadDados,
+        });
+        novoId = selectedVisaoId;
+      }
 
       if (response.success) {
         alert('Visão Holística salva com sucesso!');
+        await carregarVisoes(novoId ?? 'nova');
         navigate(`/beneficiarias/${id}`);
       } else {
         alert(`Erro ao salvar visão holística: ${response.message}`);
@@ -209,6 +357,29 @@ export default function VisaoHolistica() {
     return `${ano}${mes}${sequence}`;
   };
 
+  const handleSelecionarVisao = (value: string) => {
+    if (value === 'nova') {
+      setSelectedVisaoId('nova');
+      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      return;
+    }
+
+    const registroId = Number(value);
+    if (!Number.isFinite(registroId)) {
+      setSelectedVisaoId('nova');
+      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      return;
+    }
+
+    const registro = visoes.find((item) => item.id === registroId);
+    setSelectedVisaoId(registroId);
+    setVisaoData(mergeVisaoDados(beneficiariaId, registro?.dados));
+  };
+
+  const visaoSelecionada = selectedVisaoId === 'nova'
+    ? null
+    : visoes.find((item) => item.id === selectedVisaoId);
+
   return (
     <div className="min-h-screen bg-background p-6">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -247,6 +418,55 @@ export default function VisaoHolistica() {
             )}
           </div>
         </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Histórico de Avaliações</CardTitle>
+            <CardDescription>
+              Selecione uma versão anterior ou inicie uma nova avaliação.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 md:grid-cols-[2fr,1fr] md:items-end">
+              <div className="space-y-2">
+                <Label htmlFor="historico_visao">Avaliações salvas</Label>
+                <Select
+                  value={selectedVisaoId === 'nova' ? 'nova' : String(selectedVisaoId)}
+                  onValueChange={handleSelecionarVisao}
+                  disabled={visoesLoading}
+                >
+                  <SelectTrigger id="historico_visao">
+                    <SelectValue placeholder="Selecione uma avaliação" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="nova">Criar nova avaliação</SelectItem>
+                    {visoes.map((registro) => (
+                      <SelectItem key={registro.id} value={String(registro.id)}>
+                        {formatDate(registro.created_at ?? '') || `Registro #${registro.id}`}
+                        {registro.created_by_name ? ` • ${registro.created_by_name}` : ''}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {visoesLoading && (
+                <div className="flex items-center text-sm text-muted-foreground gap-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Carregando histórico...
+                </div>
+              )}
+              {visoesError && (
+                <p className="text-sm text-destructive">{visoesError}</p>
+              )}
+              {visaoSelecionada && (
+                <div className="text-sm text-muted-foreground">
+                  Última atualização em {formatDate(visaoSelecionada.created_at ?? '') || 'data desconhecida'}
+                  {visaoSelecionada.created_by_name ? ` por ${visaoSelecionada.created_by_name}` : ''}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Tabs */}
         <div className="flex space-x-1 bg-muted p-1 rounded-lg">

@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import { logger } from '../services/logger';
 import { AppError } from '../utils';
 

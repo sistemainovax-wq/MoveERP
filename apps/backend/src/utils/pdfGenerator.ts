@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { ReportTemplate } from '../types/report';
+import { type ReportTemplate } from '../types/report';
 
 export async function generatePDF(data: any, template: ReportTemplate, options?: any) {
   const doc = new PDFDocument();

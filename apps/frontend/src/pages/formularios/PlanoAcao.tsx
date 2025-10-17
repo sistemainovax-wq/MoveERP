@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,6 +34,7 @@ interface PlanoAcao {
   data_prevista_conclusao: string;
   situacao_atual: string;
   resultados_esperados: string;
+  areas_prioritarias?: string[];
   
   acoes: Acao[];
   
@@ -53,39 +54,319 @@ interface PlanoAcao {
   data_proxima_revisao: string;
 }
 
+type PlanoAcaoItemStatus = 'pendente' | 'em_andamento' | 'concluida' | 'cancelada';
+
+interface PlanoAcaoApiItem {
+  id: number;
+  titulo: string;
+  responsavel: string | null;
+  prazo: string | null;
+  status?: PlanoAcaoItemStatus | null;
+  suporte_oferecido?: string | null;
+  criado_em?: string | null;
+  atualizado_em?: string | null;
+}
+
+interface PlanoAcaoApi {
+  id: number;
+  beneficiaria_id: number;
+  objetivo_principal: string;
+  areas_prioritarias?: string[] | null;
+  observacoes?: string | null;
+  primeira_avaliacao_em?: string | null;
+  primeira_avaliacao_nota?: string | null;
+  segunda_avaliacao_em?: string | null;
+  segunda_avaliacao_nota?: string | null;
+  assinatura_beneficiaria?: string | null;
+  assinatura_responsavel?: string | null;
+  itens?: PlanoAcaoApiItem[];
+}
+
+interface PlanoAcaoExtraObservacoes {
+  titulo?: string;
+  situacao_atual?: string;
+  resultados_esperados?: string;
+  equipe_envolvida?: string;
+  participacao_beneficiaria?: string;
+  observacoes_gerais?: string;
+  criterios_avaliacao?: string;
+  indicadores_gerais?: string;
+  frequencia_monitoramento?: PlanoAcao['frequencia_monitoramento'];
+  data_elaboracao?: string;
+  data_prevista_conclusao?: string;
+  revisao_necessaria?: boolean;
+  data_proxima_revisao?: string;
+  itens_detalhes?: Array<Partial<Acao> & { id?: number; ordem?: number }>;
+}
+
+const parsePlanoObservacoes = (value: unknown): PlanoAcaoExtraObservacoes => {
+  if (!value) return {};
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value) as PlanoAcaoExtraObservacoes;
+    } catch {
+      return { observacoes_gerais: value };
+    }
+  }
+  if (typeof value === 'object' && value !== null) {
+    return value as PlanoAcaoExtraObservacoes;
+  }
+  return {};
+};
+
+const createDefaultPlanoData = (beneficiariaId: number): PlanoAcao => {
+  const today = new Date().toISOString().split('T')[0];
+  return {
+    beneficiaria_id: beneficiariaId,
+    titulo: '',
+    objetivo_geral: '',
+    data_elaboracao: today,
+    data_inicio: today,
+    data_prevista_conclusao: '',
+    situacao_atual: '',
+    resultados_esperados: '',
+    areas_prioritarias: [],
+    acoes: [],
+    frequencia_monitoramento: 'mensal',
+    criterios_avaliacao: '',
+    indicadores_gerais: '',
+    profissional_responsavel: 'Usuário Logado',
+    equipe_envolvida: '',
+    participacao_beneficiaria: '',
+    observacoes_gerais: '',
+    revisao_necessaria: false,
+    data_proxima_revisao: ''
+  };
+};
+
+const buildSuporteResumo = (acao: Acao): string | null => {
+  const partes = [
+    acao.objetivo_especifico ? `Objetivo: ${acao.objetivo_especifico}` : null,
+    acao.recursos_necessarios ? `Recursos: ${acao.recursos_necessarios}` : null,
+    acao.indicadores_sucesso ? `Indicadores: ${acao.indicadores_sucesso}` : null,
+    acao.observacoes ? `Observações: ${acao.observacoes}` : null,
+  ].filter(Boolean);
+  return partes.length ? partes.join(' | ') : null;
+};
+
+const mapPlanoApiToForm = (plano: PlanoAcaoApi, beneficiariaId: number): PlanoAcao => {
+  const base = createDefaultPlanoData(beneficiariaId);
+  const extra = parsePlanoObservacoes(plano.observacoes);
+  const itensDetalhes = Array.isArray(extra.itens_detalhes) ? extra.itens_detalhes : [];
+
+  const acoes = (plano.itens ?? []).map((item, index): Acao => {
+    const detalhe =
+      itensDetalhes.find((det) => typeof det.id === 'number' && det.id === item.id) ||
+      itensDetalhes[index] ||
+      {};
+
+    const suporte = item.suporte_oferecido || '';
+    const recursosFromSuporte = suporte.includes('Recursos:')
+      ? suporte.replace(/^.*Recursos:\s*/i, '').split('|')[0]?.trim()
+      : suporte || '';
+
+    return {
+      id: item.id,
+      descricao: typeof detalhe.descricao === 'string' ? detalhe.descricao : item.titulo || '',
+      objetivo_especifico: typeof detalhe.objetivo_especifico === 'string' ? detalhe.objetivo_especifico : '',
+      prazo: item.prazo ?? '',
+      responsavel: item.responsavel ?? '',
+      recursos_necessarios:
+        typeof detalhe.recursos_necessarios === 'string' ? detalhe.recursos_necessarios : recursosFromSuporte,
+      indicadores_sucesso:
+        typeof detalhe.indicadores_sucesso === 'string' ? detalhe.indicadores_sucesso : '',
+      status: (item.status as PlanoAcaoItemStatus) || 'pendente',
+      prioridade:
+        (detalhe.prioridade as Acao['prioridade']) ||
+        (detalhe.prioridade === 'alta' || detalhe.prioridade === 'baixa' ? detalhe.prioridade : 'media'),
+      observacoes: typeof detalhe.observacoes === 'string' ? detalhe.observacoes : '',
+      data_inicio: typeof detalhe.data_inicio === 'string' ? detalhe.data_inicio : '',
+      data_conclusao: typeof detalhe.data_conclusao === 'string' ? detalhe.data_conclusao : '',
+    };
+  });
+
+  return {
+    ...base,
+    beneficiaria_id: plano.beneficiaria_id ?? beneficiariaId,
+    titulo: typeof extra.titulo === 'string' ? extra.titulo : base.titulo,
+    objetivo_geral:
+      typeof extra.objetivo_geral === 'string'
+        ? extra.objetivo_geral
+        : plano.objetivo_principal ?? base.objetivo_geral,
+    data_elaboracao:
+      typeof extra.data_elaboracao === 'string' && extra.data_elaboracao
+        ? extra.data_elaboracao
+        : base.data_elaboracao,
+    data_inicio:
+      plano.primeira_avaliacao_em ??
+      (typeof extra.data_inicio === 'string' ? extra.data_inicio : base.data_inicio),
+    data_prevista_conclusao:
+      plano.segunda_avaliacao_em ??
+      (typeof extra.data_prevista_conclusao === 'string' ? extra.data_prevista_conclusao : base.data_prevista_conclusao),
+    situacao_atual: typeof extra.situacao_atual === 'string' ? extra.situacao_atual : base.situacao_atual,
+    resultados_esperados:
+      typeof extra.resultados_esperados === 'string' ? extra.resultados_esperados : base.resultados_esperados,
+    areas_prioritarias:
+      Array.isArray(plano.areas_prioritarias) && plano.areas_prioritarias.length
+        ? plano.areas_prioritarias
+        : Array.isArray(base.areas_prioritarias)
+          ? base.areas_prioritarias
+          : [],
+    acoes: acoes.length ? acoes : base.acoes,
+    frequencia_monitoramento:
+      (extra.frequencia_monitoramento as PlanoAcao['frequencia_monitoramento']) ?? base.frequencia_monitoramento,
+    criterios_avaliacao: typeof extra.criterios_avaliacao === 'string' ? extra.criterios_avaliacao : base.criterios_avaliacao,
+    indicadores_gerais: typeof extra.indicadores_gerais === 'string' ? extra.indicadores_gerais : base.indicadores_gerais,
+    profissional_responsavel:
+      plano.assinatura_responsavel ??
+      (typeof extra.profissional_responsavel === 'string' ? extra.profissional_responsavel : base.profissional_responsavel),
+    equipe_envolvida: typeof extra.equipe_envolvida === 'string' ? extra.equipe_envolvida : base.equipe_envolvida,
+    participacao_beneficiaria:
+      plano.assinatura_beneficiaria ??
+      (typeof extra.participacao_beneficiaria === 'string'
+        ? extra.participacao_beneficiaria
+        : base.participacao_beneficiaria),
+    observacoes_gerais: typeof extra.observacoes_gerais === 'string' ? extra.observacoes_gerais : base.observacoes_gerais,
+    revisao_necessaria:
+      typeof extra.revisao_necessaria === 'boolean' ? extra.revisao_necessaria : base.revisao_necessaria,
+    data_proxima_revisao:
+      typeof extra.data_proxima_revisao === 'string' ? extra.data_proxima_revisao : base.data_proxima_revisao,
+  };
+};
+
+const buildPlanoPayload = (plano: PlanoAcao, beneficiariaId: number) => {
+  const itensDetalhes = (plano.acoes || []).map((acao, index) => ({
+    id: acao.id ?? index,
+    descricao: acao.descricao,
+    objetivo_especifico: acao.objetivo_especifico,
+    recursos_necessarios: acao.recursos_necessarios,
+    indicadores_sucesso: acao.indicadores_sucesso,
+    observacoes: acao.observacoes,
+    prioridade: acao.prioridade,
+    data_inicio: acao.data_inicio,
+    data_conclusao: acao.data_conclusao,
+    responsavel: acao.responsavel,
+    ordem: index,
+  }));
+
+  const observacoesJson: PlanoAcaoExtraObservacoes = {
+    titulo: plano.titulo,
+    situacao_atual: plano.situacao_atual,
+    resultados_esperados: plano.resultados_esperados,
+    equipe_envolvida: plano.equipe_envolvida,
+    participacao_beneficiaria: plano.participacao_beneficiaria,
+    observacoes_gerais: plano.observacoes_gerais,
+    criterios_avaliacao: plano.criterios_avaliacao,
+    indicadores_gerais: plano.indicadores_gerais,
+    frequencia_monitoramento: plano.frequencia_monitoramento,
+    data_elaboracao: plano.data_elaboracao,
+    data_prevista_conclusao: plano.data_prevista_conclusao,
+    revisao_necessaria: plano.revisao_necessaria,
+    data_proxima_revisao: plano.data_proxima_revisao,
+    itens_detalhes: itensDetalhes,
+  };
+
+  const objetivoPrincipal = plano.objetivo_geral?.trim() || plano.titulo?.trim() || 'Plano de ação';
+  const itensPayload = (plano.acoes || []).map((acao, index) => ({
+    titulo: acao.descricao?.trim() || `Ação ${index + 1}`,
+    responsavel: acao.responsavel?.trim() || null,
+    prazo: acao.prazo || null,
+    status: acao.status || 'pendente',
+    suporte_oferecido: buildSuporteResumo(acao),
+  }));
+
+  return {
+    beneficiaria_id: beneficiariaId,
+    objetivo_principal: objetivoPrincipal,
+    areas_prioritarias: Array.isArray(plano.areas_prioritarias) ? plano.areas_prioritarias : [],
+    observacoes: JSON.stringify(observacoesJson),
+    primeira_avaliacao_em: plano.data_inicio || null,
+    primeira_avaliacao_nota: null,
+    segunda_avaliacao_em: plano.data_prevista_conclusao || null,
+    segunda_avaliacao_nota: null,
+    assinatura_beneficiaria: plano.participacao_beneficiaria || null,
+    assinatura_responsavel: plano.profissional_responsavel || null,
+    itens: itensPayload,
+  };
+};
+
 export default function PlanoAcao() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
   const [loading, setLoading] = useState(false);
+  const [carregandoPlano, setCarregandoPlano] = useState(false);
+  const [planoError, setPlanoError] = useState<string | null>(null);
+  const [planoId, setPlanoId] = useState<number | null>(null);
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<'planejamento' | 'acoes' | 'monitoramento'>('planejamento');
-  
-  const [planoData, setPlanoData] = useState<Partial<PlanoAcao>>({
-    beneficiaria_id: parseInt(id || '0'),
-    data_elaboracao: new Date().toISOString().split('T')[0],
-    data_inicio: new Date().toISOString().split('T')[0],
-    acoes: [],
-    frequencia_monitoramento: 'mensal',
-    profissional_responsavel: 'Usuário Logado',
-    revisao_necessaria: false
-  });
+  const [planoData, setPlanoData] = useState<PlanoAcao>(createDefaultPlanoData(beneficiariaId));
 
   useEffect(() => {
-    if (id) {
-      carregarBeneficiaria();
-    }
-  }, [id]);
+    setPlanoData(createDefaultPlanoData(beneficiariaId));
+    setPlanoId(null);
+  }, [beneficiariaId]);
 
-  const carregarBeneficiaria = async () => {
+  const carregarBeneficiaria = useCallback(async () => {
+    if (!id) return;
     try {
-      const response = await apiService.getBeneficiaria(id!);
+      const response = await apiService.getBeneficiaria(id);
       if (response.success) {
         setBeneficiaria(response.data);
       }
     } catch (error) {
       console.error('Erro ao carregar beneficiária:', error);
     }
-  };
+  }, [id]);
+
+  const carregarPlanoAcao = useCallback(async () => {
+    if (!beneficiariaId) return;
+    try {
+      setCarregandoPlano(true);
+      setPlanoError(null);
+      const response = await apiService.get('/planos-acao', {
+        params: { beneficiaria_id: beneficiariaId }
+      } as any);
+
+      if (!response.success) {
+        setPlanoError(response.message || 'Não foi possível carregar o plano de ação.');
+        setPlanoId(null);
+        setPlanoData(createDefaultPlanoData(beneficiariaId));
+        return;
+      }
+
+      const payload = response.data as { data?: PlanoAcaoApi[] } | PlanoAcaoApi[] | undefined;
+      const registros = Array.isArray(payload)
+        ? payload
+        : Array.isArray(payload?.data)
+          ? payload!.data!
+          : [];
+
+      if (registros.length === 0) {
+        setPlanoId(null);
+        setPlanoData(createDefaultPlanoData(beneficiariaId));
+        return;
+      }
+
+      const planoSelecionado = registros[0];
+      setPlanoId(planoSelecionado.id);
+      setPlanoData(mapPlanoApiToForm(planoSelecionado, beneficiariaId));
+    } catch (error) {
+      console.error('Erro ao carregar plano de ação:', error);
+      setPlanoError('Erro de conexão ao carregar o plano de ação.');
+      setPlanoId(null);
+      setPlanoData(createDefaultPlanoData(beneficiariaId));
+    } finally {
+      setCarregandoPlano(false);
+    }
+  }, [beneficiariaId]);
+
+  useEffect(() => {
+    if (id) {
+      carregarBeneficiaria();
+      carregarPlanoAcao();
+    }
+  }, [id, carregarBeneficiaria, carregarPlanoAcao]);
 
   const adicionarAcao = () => {
     const novaAcao: Acao = {
@@ -126,10 +407,22 @@ export default function PlanoAcao() {
 
     try {
       setLoading(true);
-      const response = await apiService.post('/planos-acao', planoData);
+      if (!beneficiariaId) {
+        throw new Error('ID da beneficiária inválido');
+      }
+
+      const payload = buildPlanoPayload(planoData, beneficiariaId);
+      const response = planoId
+        ? await apiService.put(`/planos-acao/${planoId}`, payload)
+        : await apiService.post('/planos-acao', payload);
 
       if (response.success) {
-        alert('Plano de Ação salvo com sucesso!');
+        const data = (response.data as { data?: PlanoAcaoApi })?.data || (response.data as PlanoAcaoApi) || null;
+        if (data && typeof (data as any).id === 'number') {
+          setPlanoId((data as any).id);
+          setPlanoData(mapPlanoApiToForm(data as PlanoAcaoApi, beneficiariaId));
+        }
+        alert(planoId ? 'Plano de Ação atualizado com sucesso!' : 'Plano de Ação salvo com sucesso!');
         navigate(`/beneficiarias/${id}`);
       }
     } catch (error) {
@@ -187,6 +480,22 @@ export default function PlanoAcao() {
             )}
           </div>
         </div>
+
+        {carregandoPlano && (
+          <Card>
+            <CardContent className="py-4 text-sm text-muted-foreground">
+              Carregando plano de ação existente...
+            </CardContent>
+          </Card>
+        )}
+
+        {planoError && (
+          <Card>
+            <CardContent className="py-4 text-sm text-destructive">
+              {planoError}
+            </CardContent>
+          </Card>
+        )}
 
         {/* Tabs */}
         <div className="flex space-x-1 bg-muted p-1 rounded-lg">

@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction, CookieOptions } from 'express';
+import { type Request, type Response, type NextFunction, type CookieOptions } from 'express';
 import crypto from 'crypto';
 
 const isIdempotent = (method?: string) => !method || ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());

@@ -1,5 +1,5 @@
-import { Router, Response, type RequestHandler } from 'express';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { Router, type Response, type RequestHandler } from 'express';
+import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth';
 import { uploadAnySingle, UPLOAD_DIR } from '../middleware/upload';
 import path from 'path';
 import fs from 'fs';

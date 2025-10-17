@@ -1,12 +1,12 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { loggerService } from '../services/logger';
 import { AppError, ValidationError } from '../utils';
 import {
-  Participacao,
-  CreateParticipacaoDTO,
-  UpdateParticipacaoDTO,
-  ParticipacaoFilters,
+  type Participacao,
+  type CreateParticipacaoDTO,
+  type UpdateParticipacaoDTO,
+  type ParticipacaoFilters,
   participacaoSchema,
   createParticipacaoSchema,
   updateParticipacaoSchema

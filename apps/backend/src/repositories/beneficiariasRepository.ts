@@ -1,16 +1,16 @@
-import { Pool, PoolClient } from 'pg';
+import { type Pool, type PoolClient } from 'pg';
 import { PostgresBaseRepository } from './postgresBaseRepository';
 import {
-  Beneficiaria,
-  BeneficiariaDetalhada,
-  BeneficiariaFamiliar,
-  BeneficiariaDependente,
-  BeneficiariaInfoSocioeconomica,
-  BeneficiariaHistoricoAtendimento
+  type Beneficiaria,
+  type BeneficiariaDetalhada,
+  type BeneficiariaFamiliar,
+  type BeneficiariaDependente,
+  type BeneficiariaInfoSocioeconomica,
+  type BeneficiariaHistoricoAtendimento
 } from '../models/beneficiaria';
 import {
-  BeneficiariaAtividadeLista,
-  BeneficiariaResumoDetalhado
+  type BeneficiariaAtividadeLista,
+  type BeneficiariaResumoDetalhado
 } from '../types/beneficiarias';
 import { NotFoundError, AppError } from '../utils';
 

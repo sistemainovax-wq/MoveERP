@@ -1,5 +1,5 @@
-import { Request, Response, NextFunction } from 'express';
-import { Pool } from 'pg';
+import { type Request, type Response, type NextFunction } from 'express';
+import { type Pool } from 'pg';
 import { loggerService } from '../services/logger';
 
 export const requestLogger = (

@@ -1,9 +1,9 @@
-import { Pool } from 'pg';
-import Redis from 'ioredis';
+import { type Pool } from 'pg';
+import type Redis from 'ioredis';
 import { OficinaService } from '../oficina.service';
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
-import { createMockPool, createMockRedis, MockPool, MockRedis } from '../../utils/testUtils';
-import { Oficina, Participante } from '../../types/oficina';
+import { createMockPool, createMockRedis, type MockPool, type MockRedis } from '../../utils/testUtils';
+import { type Oficina, Participante } from '../../types/oficina';
 import { cacheService } from '../cache.service';
 
 jest.mock('pg');

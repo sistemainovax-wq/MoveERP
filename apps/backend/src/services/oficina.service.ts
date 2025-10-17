@@ -1,13 +1,13 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { loggerService } from '../services/logger';
 import { cacheService } from './cache.service';
 import { AppError, ValidationError } from '../utils';
 import {
-  Oficina,
-  CreateOficinaDTO,
-  UpdateOficinaDTO,
-  OficinaFilters,
+  type Oficina,
+  type CreateOficinaDTO,
+  type UpdateOficinaDTO,
+  type OficinaFilters,
   oficinaSchema,
   createOficinaSchema,
   updateOficinaSchema

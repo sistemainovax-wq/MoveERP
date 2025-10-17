@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,7 @@ export default function AnamneseSocial() {
     responsavel_preenchimento: 'Usuário Logado'
   });
 
+  const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
   const autosaveKey = `autosave:anamnese:${id}`;
   const { toast } = useToast();
   const { hasDraft, restored, restore, clear } = useAutosave({ key: autosaveKey, data: formData, debounceMs: 1000, enabled: true });
@@ -104,18 +105,30 @@ export default function AnamneseSocial() {
 
   const carregarAnamnese = async () => {
     try {
-      const response = await apiService.get<Array<{ dados?: Record<string, unknown> }>>(
-        `/formularios/anamnese/beneficiaria/${id}`
-      );
-      if (response.success && Array.isArray(response.data) && response.data.length > 0) {
-        // Pegar a anamnese mais recente se existir
-        const anamneseData = response.data[0];
-        if (anamneseData.dados) {
-          setFormData({ ...anamneseData.dados, beneficiaria_id: parseInt(id || '0') });
-        }
+      if (!beneficiariaId) return;
+
+      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
+        tipo: 'anamnese',
+        page: 1,
+        limit: 1,
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Erro ao carregar anamnese');
       }
-      // Se não houver registro no backend, tenta restaurar rascunho local
-      else if (hasDraft && !restored) {
+
+      const registrosRaw = response.data;
+      const registros =
+        Array.isArray(registrosRaw?.data) ? registrosRaw.data :
+        Array.isArray(registrosRaw) ? registrosRaw :
+        [];
+
+      if (registros.length > 0) {
+        const registro = registros[0];
+        const dados = (registro?.dados || {}) as Record<string, unknown>;
+        setFormData({ ...dados, beneficiaria_id: beneficiariaId });
+      } else if (hasDraft && !restored) {
+        // Se não houver registro no backend, tenta restaurar rascunho local
         restore(setFormData as any);
         toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
       }
@@ -132,7 +145,17 @@ export default function AnamneseSocial() {
   const salvarAnamnese = async () => {
     try {
       setLoading(true);
-      const response = await formulariosApi.createFormulario('anamnese', formData);
+      if (!beneficiariaId) {
+        throw new Error('ID da beneficiária inválido');
+      }
+
+      const { beneficiaria_id: _, ...dados } = formData;
+      const payload = {
+        beneficiaria_id: beneficiariaId,
+        dados,
+      };
+
+      const response = await formulariosApi.createFormulario('anamnese', payload);
 
       if (response.success) {
         clear();
@@ -299,8 +322,14 @@ export default function AnamneseSocial() {
                     type="number"
                     step="0.01"
                     placeholder="0.00"
-                    value={formData.renda_familiar_total || ''}
-                    onChange={(e) => setFormData({...formData, renda_familiar_total: parseFloat(e.target.value)})}
+                    value={formData.renda_familiar_total ?? ''}
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      setFormData({
+                        ...formData,
+                        renda_familiar_total: valor === '' ? undefined : parseFloat(valor),
+                      });
+                    }}
                   />
                 </div>
 

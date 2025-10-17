@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
-import { GenericContainer, StartedTestContainer } from 'testcontainers';
+import { GenericContainer, type StartedTestContainer } from 'testcontainers';
 import Redis from 'ioredis';
 import type { Pool } from 'pg';
 import { setupTestDatabase, teardownTestDatabase } from '../../__tests__/helpers/database';

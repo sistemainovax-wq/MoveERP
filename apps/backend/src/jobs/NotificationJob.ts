@@ -1,4 +1,4 @@
-import { Job } from '../types/Job';
+import { type Job } from '../types/Job';
 import { NotificationService } from '../services/NotificationService';
 import { EmailService } from '../services/EmailService';
 import { WhatsAppService } from '../services/WhatsAppService';

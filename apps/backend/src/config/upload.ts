@@ -2,7 +2,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import crypto from 'crypto';
-import { Request } from 'express';
+import { type Request } from 'express';
 import { AppError } from '../utils';
 import { logger } from '../services/logger';
 

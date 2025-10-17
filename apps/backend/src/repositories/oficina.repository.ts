@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import { PostgresBaseRepository } from './postgresBaseRepository';
 import type { Oficina } from '../validators/oficina.validator';
 

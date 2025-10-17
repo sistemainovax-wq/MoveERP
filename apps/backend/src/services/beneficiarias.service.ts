@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { BeneficiariasRepository } from '../repositories/beneficiariasRepository';
 import { logger } from '../services/logger';

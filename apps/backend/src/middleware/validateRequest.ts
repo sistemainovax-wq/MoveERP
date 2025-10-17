@@ -1,5 +1,5 @@
-import { Request as ExpressRequest, Response, NextFunction } from 'express';
-import { z } from 'zod';
+import { type Request as ExpressRequest, type Response, type NextFunction } from 'express';
+import { type z } from 'zod';
 
 interface CustomRequest extends ExpressRequest {
   body: any;

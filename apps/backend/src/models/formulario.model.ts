@@ -1,4 +1,4 @@
-import { BaseEntity } from '../repositories/base.repository';
+import { type BaseEntity } from '../repositories/base.repository';
 
 // Tipos de formulários disponíveis
 export type TipoFormulario = 

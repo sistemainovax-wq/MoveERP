@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { type Request, type Response } from 'express';
 import { redis } from '../lib/redis';
 import { validate_cpf } from '../utils/cpf-validator';
 import { logger } from '../services/logger';

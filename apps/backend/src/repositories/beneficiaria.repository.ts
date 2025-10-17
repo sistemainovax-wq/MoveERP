@@ -1,6 +1,6 @@
 // Arquivo temporário para o conteúdo correto
 import { BaseRepository } from './base.repository';
-import { Beneficiaria, CreateBeneficiariaDTO, UpdateBeneficiariaDTO } from '../models/beneficiaria.model';
+import { type Beneficiaria, type CreateBeneficiariaDTO, UpdateBeneficiariaDTO } from '../models/beneficiaria.model';
 import { query } from '../config/database';
 import { logger } from '../services/logger';
 

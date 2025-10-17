@@ -1,4 +1,4 @@
-import { Pool, PoolClient, QueryResult as PgQueryResult, QueryResultRow } from 'pg';
+import { type Pool, type PoolClient, type QueryResult as PgQueryResult, type QueryResultRow } from 'pg';
 import type Redis from 'ioredis';
 
 export type RedisFunction<T> = jest.Mock<Promise<T>>;

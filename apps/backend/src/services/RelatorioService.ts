@@ -6,7 +6,7 @@ import ExcelJS from 'exceljs';
 import { stringify } from 'csv-stringify/sync';
 import { renderTemplate } from '../templates/reports/render';
 import type { QueueService } from './QueueService';
-import { compress, CompressibleFile } from '../utils/compression';
+import { compress, type CompressibleFile } from '../utils/compression';
 
 export interface GeneratedReport extends CompressibleFile {
   compressed?: boolean;

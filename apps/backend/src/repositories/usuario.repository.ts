@@ -1,5 +1,5 @@
 import { BaseRepository } from './base.repository';
-import { Usuario } from '../models/usuario.model';
+import { type Usuario } from '../models/usuario.model';
 import { query } from '../config/database';
 import { logger } from '../services/logger';
 import bcrypt from 'bcryptjs';

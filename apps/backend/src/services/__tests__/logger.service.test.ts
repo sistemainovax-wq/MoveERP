@@ -1,6 +1,4 @@
-const actualLoggerModule = jest.requireActual<typeof import('../logger')>('../logger');
-
-const { errorWithStack, logger, loggerService, setContext } = actualLoggerModule;
+import { errorWithStack, logger, loggerService, setContext } from '../logger';
 
 describe('loggerService context handling', () => {
   afterEach(() => {

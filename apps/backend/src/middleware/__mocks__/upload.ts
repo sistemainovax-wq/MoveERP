@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { type Request, type Response } from 'express';
 import { jest } from '@jest/globals';
 
 type UploadMiddleware = (req: Request, res: Response, next: () => void) => void;

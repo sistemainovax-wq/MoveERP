@@ -1,4 +1,4 @@
-import express, { Request as ExpressRequest, Response as ExpressResponse, NextFunction } from 'express';
+import express, { type Request as ExpressRequest, type Response as ExpressResponse, type NextFunction } from 'express';
 import { loggerService } from '../services/logger';
 import { createRouterInstance } from '../utils/router';
 import { authenticateToken, authorize } from '../middleware/auth';

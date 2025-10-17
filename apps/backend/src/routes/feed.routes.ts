@@ -1,6 +1,6 @@
-import { Router, Request, Response, type RequestHandler } from 'express';
+import { Router, Request, type Response, type RequestHandler } from 'express';
 import { redis } from '../lib/redis';
-import { authenticateToken, AuthenticatedRequest, authorize } from '../middleware/auth';
+import { authenticateToken, type AuthenticatedRequest, authorize } from '../middleware/auth';
 import { successResponse, errorResponse } from '../utils/responseFormatter';
 import { uploadSingle, UPLOAD_DIR } from '../middleware/upload';
 import { FeedService } from '../services/feed.service';

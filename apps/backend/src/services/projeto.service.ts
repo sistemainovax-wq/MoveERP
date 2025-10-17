@@ -1,12 +1,12 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import type { RedisClient } from '../lib/redis';
 import { loggerService } from '../services/logger';
 import { cacheService } from './cache.service';
 import {
-  Projeto,
-  CreateProjetoDTO,
-  UpdateProjetoDTO,
-  ProjetoFilters,
+  type Projeto,
+  type CreateProjetoDTO,
+  type UpdateProjetoDTO,
+  type ProjetoFilters,
   projetoSchema,
   createProjetoSchema,
   updateProjetoSchema

@@ -70,8 +70,7 @@ const FORM_TYPE_CONFIG: Record<
   },
   roda_vida: {
     label: 'Roda da Vida',
-    openPath: (_beneficiariaId, row) =>
-      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
+    openPath: (beneficiariaId) => `#/beneficiarias/${beneficiariaId}/formularios/roda-vida`,
   },
   plano_desenvolvimento: {
     label: 'Plano de Desenvolvimento',
@@ -398,6 +397,9 @@ const buildStats = (dataset: Row[], meta?: { totais?: Partial<FormStats>; status
 };
 
   const exportPdf = async (row: Row) => {
+    if (!EXPORTABLE_FORM_TYPES.has(row.tipo)) {
+      return;
+    }
     try {
       const blob = await formulariosApi.exportFormularioPdf(row.tipo, row.id);
       const url = URL.createObjectURL(blob);
@@ -660,9 +662,11 @@ const buildStats = (dataset: Row[], meta?: { totais?: Partial<FormStats>; status
                   <Button variant="outline" size="sm" onClick={() => openForm(row)}>
                     Abrir
                   </Button>
-                  <Button variant="outline" size="sm" onClick={() => exportPdf(row)}>
-                    Exportar PDF
-                  </Button>
+                  {EXPORTABLE_FORM_TYPES.has(row.tipo) && (
+                    <Button variant="outline" size="sm" onClick={() => exportPdf(row)}>
+                      Exportar PDF
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -685,3 +689,10 @@ const buildStats = (dataset: Row[], meta?: { totais?: Partial<FormStats>; status
     </div>
   );
 }
+const EXPORTABLE_FORM_TYPES = new Set([
+  'anamnese',
+  'ficha_evolucao',
+  'termos_consentimento',
+  'visao_holistica',
+  'roda_vida',
+]);

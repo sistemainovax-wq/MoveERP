@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import type Redis from 'ioredis';
 import { logger } from '../services/logger';
 

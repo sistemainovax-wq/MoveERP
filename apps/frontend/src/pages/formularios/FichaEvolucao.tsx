@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -40,8 +40,9 @@ export default function FichaEvolucao() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
+  const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
   const [fichaData, setFichaData] = useState<Partial<FichaEvolucaoData>>({
-    beneficiaria_id: parseInt(id || '0'),
+    beneficiaria_id: beneficiariaId,
     registros: [],
     data_inicio_acompanhamento: new Date().toISOString().split('T')[0],
     responsavel_tecnico: 'Usuário Logado'
@@ -49,7 +50,7 @@ export default function FichaEvolucao() {
   const autosaveKey = `autosave:ficha_evolucao:${id}`;
   const { toast } = useToast();
   const { hasDraft, restored, restore, clear } = useAutosave({ key: autosaveKey, data: fichaData, debounceMs: 1000, enabled: true });
-  
+  const [registroExistenteId, setRegistroExistenteId] = useState<number | null>(null);
   const [novoRegistro, setNovoRegistro] = useState<Partial<RegistroEvolucao>>({
     data_registro: new Date().toISOString().split('T')[0],
     tipo_atendimento: '',
@@ -71,6 +72,15 @@ export default function FichaEvolucao() {
   }, [id]);
 
   useEffect(() => {
+    if (beneficiariaId) {
+      setFichaData((prev) => ({
+        ...prev,
+        beneficiaria_id: beneficiariaId,
+      }));
+    }
+  }, [beneficiariaId]);
+
+  useEffect(() => {
     if (hasDraft && !restored) {
       toast({ title: 'Rascunho disponível', description: 'Deseja restaurar o rascunho desta ficha?' });
     }
@@ -89,12 +99,41 @@ export default function FichaEvolucao() {
 
   const carregarFichaEvolucao = async () => {
     try {
-      const response = await apiService.get(`/formularios/ficha-evolucao/${id}`);
-      if (response.success && response.data) {
-        setFichaData(response.data);
+      if (!beneficiariaId) return;
+
+      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
+        tipo: 'ficha_evolucao',
+        page: 1,
+        limit: 1,
+      });
+
+      if (!response.success) {
+        throw new Error(response.message || 'Erro ao carregar ficha de evolução');
+      }
+
+      const registrosRaw = response.data;
+      const registros =
+        Array.isArray(registrosRaw?.data) ? registrosRaw.data :
+        Array.isArray(registrosRaw) ? registrosRaw :
+        [];
+
+      if (registros.length > 0) {
+        const registro = registros[0];
+        const dados = (registro?.dados || {}) as Partial<FichaEvolucaoData>;
+        setRegistroExistenteId(Number(registro.id) || null);
+        setFichaData({
+          ...dados,
+          beneficiaria_id: beneficiariaId,
+          registros: Array.isArray(dados?.registros) ? dados.registros : [],
+        });
+      } else if (hasDraft && !restored) {
+        restore(setFichaData as any);
+        toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
+        setRegistroExistenteId(null);
       }
     } catch (error) {
       console.log('Ficha de Evolução não encontrada, criando nova');
+      setRegistroExistenteId(null);
       if (hasDraft && !restored) {
         restore(setFichaData as any);
         toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
@@ -143,7 +182,29 @@ export default function FichaEvolucao() {
   const salvarFicha = async () => {
     try {
       setLoading(true);
-      const response = await formulariosApi.createFormulario('ficha-evolucao', fichaData);
+      if (!beneficiariaId) {
+        throw new Error('ID da beneficiária inválido');
+      }
+
+      const { beneficiaria_id: _, ...dados } = fichaData;
+      const payloadDados = {
+        ...dados,
+      };
+
+      let response;
+      if (registroExistenteId) {
+        response = await formulariosApi.updateFormulario('ficha-evolucao', registroExistenteId, {
+          dados: payloadDados,
+        });
+      } else {
+        response = await formulariosApi.createFormulario('ficha-evolucao', {
+          beneficiaria_id: beneficiariaId,
+          dados: payloadDados,
+        });
+        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
+          setRegistroExistenteId((response.data as any).id);
+        }
+      }
 
       if (response.success) {
         clear();

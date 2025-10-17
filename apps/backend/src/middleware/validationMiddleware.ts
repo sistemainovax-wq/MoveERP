@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
-import { z, type ZodIssue } from 'zod';
+import { type z, type ZodIssue } from 'zod';
 import { logger } from '../services/logger';
 
 type RequestShape = {

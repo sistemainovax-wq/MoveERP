@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from 'express';
+import { type Request, type Response, type NextFunction } from 'express';
 import Joi from 'joi';
 
 // Schema de validação para criação de matrícula

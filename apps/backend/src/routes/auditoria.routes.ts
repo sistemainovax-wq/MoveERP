@@ -1,4 +1,4 @@
-import { Request, Response, Router } from 'express';
+import { type Request, type Response, Router } from 'express';
 import type { ParsedQs } from 'qs';
 import { pool } from '../config/database';
 import { successResponse, errorResponse } from '../utils/responseFormatter';

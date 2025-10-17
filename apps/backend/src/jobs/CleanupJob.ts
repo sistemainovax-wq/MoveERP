@@ -1,4 +1,4 @@
-import { Job } from '../types/Job';
+import { type Job } from '../types/Job';
 import { db } from '../database';
 import { logger } from '../services/logger';
 

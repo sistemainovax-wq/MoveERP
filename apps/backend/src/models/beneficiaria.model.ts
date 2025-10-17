@@ -1,4 +1,4 @@
-import { BaseEntity } from '../repositories/base.repository';
+import { type BaseEntity } from '../repositories/base.repository';
 
 export interface Beneficiaria extends BaseEntity {
     nome: string;

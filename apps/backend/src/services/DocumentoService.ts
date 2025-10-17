@@ -2,7 +2,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import { createHash } from 'crypto';
 import sharp from 'sharp';
-import { DocumentoRepository } from '../repositories/DocumentoRepository';
+import { type DocumentoRepository } from '../repositories/DocumentoRepository';
 import { logger } from '../services/logger';
 import { AppError } from '../utils';
 import { moveUploadedFile } from '../config/upload';

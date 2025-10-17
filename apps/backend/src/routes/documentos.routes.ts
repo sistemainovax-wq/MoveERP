@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { loggerService } from '../services/logger';
-import { authenticateToken, AuthenticatedRequest } from '../middleware/auth';
+import { authenticateToken, type AuthenticatedRequest } from '../middleware/auth';
 import { pool } from '../config/database';
 import { successResponse, errorResponse } from '../utils/responseFormatter';
 import { uploadAnySingle } from '../middleware/upload';

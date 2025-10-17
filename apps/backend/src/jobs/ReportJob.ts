@@ -1,4 +1,4 @@
-import { Job } from '../types/Job';
+import { type Job } from '../types/Job';
 import { logger } from '../services/logger';
 import { redis } from '../lib/redis';
 import { RelatorioService } from '../services/RelatorioService';

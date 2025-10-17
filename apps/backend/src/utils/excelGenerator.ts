@@ -1,5 +1,5 @@
 import Excel from 'exceljs';
-import { ReportTemplate } from '../types/report';
+import { type ReportTemplate } from '../types/report';
 
 export async function generateExcel(data: any, template: ReportTemplate, options?: any) {
   const workbook = new Excel.Workbook();

@@ -1,4 +1,4 @@
-import { Router, Request, Response, type RequestHandler } from 'express';
+import { Router, type Request, type Response, type RequestHandler } from 'express';
 import fs from 'fs';
 import path from 'path';
 // Import com case correto para compatibilidade em Linux (FS case-sensitive)

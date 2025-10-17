@@ -1,7 +1,7 @@
-import { TypedRequest, TypedResponse } from '../types/express';
+import { type TypedRequest, type TypedResponse } from '../types/express';
 import pool from '../config/database';
 import { logger } from '../services/logger';
-import { PlanoAcao, PlanoAcaoResponse } from '../models/PlanoAcao';
+import { type PlanoAcao, type PlanoAcaoResponse } from '../models/PlanoAcao';
 import { formatDateToISO } from '../utils/dateFormatter';
 import { validatePlanoAcao } from '../validators/planoAcao.validator';
 import { ZodError } from 'zod';

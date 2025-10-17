@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { type Pool } from 'pg';
 import pool from '../config/database';
 import { cacheService as defaultCacheService } from './cache.service';
 

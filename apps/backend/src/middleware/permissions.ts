@@ -1,5 +1,5 @@
-import { Request, Response, NextFunction } from 'express';
-import { PERMISSIONS } from './auth';
+import { type Request, type Response, type NextFunction } from 'express';
+import { type PERMISSIONS } from './auth';
 import { db } from '../services/db';
 
 export function requirePermissions(permissions: PERMISSIONS[]) {

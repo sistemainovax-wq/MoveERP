@@ -1,4 +1,4 @@
-import { Request, Response } from 'express';
+import { type Request, type Response } from 'express';
 import { MatriculasServiceError, matriculasService } from '../services/matriculas.service';
 import { loggerService } from '../services/logger';
 import { AppError } from '../utils/AppError';

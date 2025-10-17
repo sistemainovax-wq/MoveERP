@@ -1,5 +1,5 @@
-import { Request } from 'express';
-import { JWTPayload } from './auth';
+import { type Request } from 'express';
+import { type JWTPayload } from './auth';
 
 export interface CustomRequest extends Request {
   user?: JWTPayload;
