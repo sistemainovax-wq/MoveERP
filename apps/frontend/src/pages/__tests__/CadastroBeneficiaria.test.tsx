@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi, describe, it, beforeEach, expect } from 'vitest';
 
 vi.mock('@/hooks/useBeneficiariaForm', () => ({
@@ -78,10 +79,11 @@ describe('CadastroBeneficiaria page', () => {
     expect(useBeneficiariaForm).toHaveBeenCalledWith(expect.objectContaining({ onSuccess: expect.any(Function) }));
   });
 
-  it('propagates input changes to hook handlers', () => {
+  it('propagates input changes to hook handlers', async () => {
+    const user = userEvent.setup();
     render(<CadastroBeneficiaria />);
 
-    fireEvent.change(screen.getByLabelText('Nome Completo *'), { target: { value: 'Fulana' } });
+    await user.type(screen.getByLabelText('Nome Completo *'), 'Fulana');
     expect(hookReturn.handleInputChange).toHaveBeenCalledWith('nome_completo', 'Fulana');
 
     fireEvent.blur(screen.getByLabelText('CPF *'), { target: { value: '123.456.789-01' } });

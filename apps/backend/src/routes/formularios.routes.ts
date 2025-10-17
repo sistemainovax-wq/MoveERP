@@ -724,8 +724,11 @@ router.get('/beneficiaria/:beneficiariaId', authenticateToken, async (req: Authe
       paramIndex += 1;
     }
 
-    const pageNumber = Number.parseInt(Array.isArray(page) ? page[0] : page, 10);
-    const limitNumber = Number.parseInt(Array.isArray(limit) ? limit[0] : limit, 10);
+    const pageParam = Array.isArray(page) ? page[0] : page;
+    const limitParam = Array.isArray(limit) ? limit[0] : limit;
+
+    const pageNumber = Number.parseInt(pageParam ?? '1', 10);
+    const limitNumber = Number.parseInt(limitParam ?? '25', 10);
 
     const safePage = Number.isFinite(pageNumber) && pageNumber > 0 ? pageNumber : 1;
     const safeLimitRaw = Number.isFinite(limitNumber) && limitNumber > 0 ? limitNumber : 25;

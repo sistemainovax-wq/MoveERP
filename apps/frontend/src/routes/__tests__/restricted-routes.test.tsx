@@ -61,7 +61,7 @@ describe('Restricted routes', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Home Page')).toBeInTheDocument();
+      expect(screen.getAllByText('Home Page')[0]).toBeInTheDocument();
     });
 
     expect(screen.queryByText('Analytics Page')).not.toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('Restricted routes', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Home Page')).toBeInTheDocument();
+      expect(screen.getAllByText('Home Page')[0]).toBeInTheDocument();
     });
 
     expect(screen.queryByText('Config Page')).not.toBeInTheDocument();

@@ -32,15 +32,22 @@ export interface ReciboData {
  */
 export async function gerarPDFDeclaracao(data: DeclaracaoData): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const page = pdfDoc.addPage([595.28, 841.89]); // A4 size
-  
+  const pageSize: [number, number] = [595.28, 841.89]; // A4
+  let page = pdfDoc.addPage(pageSize);
+
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  
-  const { width, height } = page.getSize();
+
+  let { width, height } = page.getSize();
   const margin = 50;
   const lineHeight = 20;
   let currentY = height - margin;
+
+  const addNewPage = () => {
+    page = pdfDoc.addPage(pageSize);
+    ({ width, height } = page.getSize());
+    currentY = height - margin;
+  };
 
   // Função para adicionar texto
   const addText = (text: string, options: {
@@ -59,8 +66,17 @@ export async function gerarPDFDeclaracao(data: DeclaracaoData): Promise<Uint8Arr
     } = options;
 
     const lines = splitTextToFit(text, textFont, size, maxWidth);
-    
+
     lines.forEach(line => {
+      if (currentY <= margin) {
+        addNewPage();
+      }
+
+      if (!line.trim()) {
+        currentY -= lineHeight;
+        return;
+      }
+
       let x = margin;
       if (align === 'center') {
         const textWidth = textFont.widthOfTextAtSize(line, size);
@@ -79,33 +95,6 @@ export async function gerarPDFDeclaracao(data: DeclaracaoData): Promise<Uint8Arr
       });
       currentY -= lineHeight;
     });
-  };
-
-  // Função para quebrar texto em linhas que cabem na largura
-  const splitTextToFit = (text: string, font: any, size: number, maxWidth: number): string[] => {
-    const words = text.split(' ');
-    const lines: string[] = [];
-    let currentLine = '';
-
-    words.forEach(word => {
-      const testLine = currentLine + (currentLine ? ' ' : '') + word;
-      const testWidth = font.widthOfTextAtSize(testLine, size);
-      
-      if (testWidth <= maxWidth) {
-        currentLine = testLine;
-      } else {
-        if (currentLine) {
-          lines.push(currentLine);
-        }
-        currentLine = word;
-      }
-    });
-
-    if (currentLine) {
-      lines.push(currentLine);
-    }
-
-    return lines;
   };
 
   // Cabeçalho
@@ -189,42 +178,68 @@ export async function gerarPDFDeclaracao(data: DeclaracaoData): Promise<Uint8Arr
  */
 export async function gerarPDFRecibo(data: ReciboData): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
-  const page = pdfDoc.addPage([595.28, 841.89]); // A4 size
-  
+  const pageSize: [number, number] = [595.28, 841.89]; // A4
+  let page = pdfDoc.addPage(pageSize);
+
   const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
-  
-  const { width, height } = page.getSize();
+
+  let { width, height } = page.getSize();
   const margin = 50;
   const lineHeight = 20;
   let currentY = height - margin;
 
-  // Função para adicionar texto (igual à da declaração)
-  const addText = (text: string, options: any = {}) => {
+  const addNewPage = () => {
+    page = pdfDoc.addPage(pageSize);
+    ({ width, height } = page.getSize());
+    currentY = height - margin;
+  };
+
+  const addText = (text: string, options: {
+    font?: any,
+    size?: number,
+    color?: any,
+    maxWidth?: number,
+    align?: 'left' | 'center' | 'right'
+  } = {}) => {
     const {
       font: textFont = font,
       size = 12,
       color = rgb(0, 0, 0),
+      maxWidth = width - 2 * margin,
       align = 'left'
     } = options;
 
-    let x = margin;
-    if (align === 'center') {
-      const textWidth = textFont.widthOfTextAtSize(text, size);
-      x = (width - textWidth) / 2;
-    } else if (align === 'right') {
-      const textWidth = textFont.widthOfTextAtSize(text, size);
-      x = width - margin - textWidth;
-    }
+    const lines = splitTextToFit(text, textFont, size, maxWidth);
 
-    page.drawText(text, {
-      x,
-      y: currentY,
-      size,
-      font: textFont,
-      color,
+    lines.forEach(line => {
+      if (currentY <= margin) {
+        addNewPage();
+      }
+
+      if (!line.trim()) {
+        currentY -= lineHeight;
+        return;
+      }
+
+      let x = margin;
+      if (align === 'center') {
+        const textWidth = textFont.widthOfTextAtSize(line, size);
+        x = (width - textWidth) / 2;
+      } else if (align === 'right') {
+        const textWidth = textFont.widthOfTextAtSize(line, size);
+        x = width - margin - textWidth;
+      }
+
+      page.drawText(line, {
+        x,
+        y: currentY,
+        size,
+        font: textFont,
+        color,
+      });
+      currentY -= lineHeight;
     });
-    currentY -= lineHeight;
   };
 
   // Cabeçalho
@@ -253,10 +268,15 @@ export async function gerarPDFRecibo(data: ReciboData): Promise<Uint8Array> {
   currentY -= 40;
 
   // Valor em destaque
-  const valorFormatado = parseFloat(data.valor).toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL'
-  });
+  const valorRaw = String((data as any).valor ?? '').trim();
+  let valorNormalizado = valorRaw;
+  if (valorNormalizado.includes(',')) {
+    valorNormalizado = valorNormalizado.replace(/\./g, '').replace(',', '.');
+  }
+  const valorNumero = Number.parseFloat(valorNormalizado);
+  const valorFormatado = Number.isFinite(valorNumero)
+    ? valorNumero.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+    : (valorRaw || 'R$ 0,00');
   
   addText(`Valor: ${valorFormatado}`, { 
     font: boldFont, 
@@ -315,11 +335,79 @@ export async function gerarPDFRecibo(data: ReciboData): Promise<Uint8Array> {
   return await pdfDoc.save();
 }
 
+function splitTextToFit(text: string, font: any, size: number, maxWidth: number): string[] {
+  if (!text) {
+    return [''];
+  }
+
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let currentLine = '';
+
+  words.forEach(word => {
+    const wordWidth = font.widthOfTextAtSize(word, size);
+    if (wordWidth > maxWidth) {
+      if (currentLine) {
+        lines.push(currentLine);
+        currentLine = '';
+      }
+
+      let start = 0;
+      while (start < word.length) {
+        let end = word.length;
+        let chunkFound = false;
+        while (end > start) {
+          const chunk = word.slice(start, end);
+          if (font.widthOfTextAtSize(chunk, size) <= maxWidth) {
+            lines.push(chunk);
+            start = end;
+            chunkFound = true;
+            break;
+          }
+          end -= 1;
+        }
+
+        if (!chunkFound) {
+          lines.push(word.slice(start));
+          break;
+        }
+      }
+      return;
+    }
+
+    const appendWord = currentLine ? `${currentLine} ${word}` : word;
+    const testWidth = font.widthOfTextAtSize(appendWord, size);
+
+    if (testWidth <= maxWidth) {
+      currentLine = appendWord;
+    } else {
+      if (currentLine) {
+        lines.push(currentLine);
+      }
+      currentLine = word;
+    }
+  });
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines.length ? lines : [''];
+}
+
 /**
  * Formatar data para exibição
  */
 function formatarData(dataStr: string): string {
+  if (!dataStr) {
+    return '';
+  }
+
   const data = new Date(dataStr);
+  if (Number.isNaN(data.getTime())) {
+    return dataStr;
+  }
+
   return data.toLocaleDateString('pt-BR', {
     day: '2-digit',
     month: 'long',

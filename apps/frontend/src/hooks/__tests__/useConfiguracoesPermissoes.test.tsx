@@ -107,6 +107,7 @@ describe('papéis e permissões', () => {
 
   it('atualiza permissões do papel e sincroniza cache', async () => {
     vi.spyOn(configuracoesApi, 'setRolePermissions').mockResolvedValue({ success: true } as any);
+    vi.spyOn(configuracoesApi, 'getRolePermissions').mockResolvedValue({ success: true, data: ['new'] } as any);
 
     const { wrapper, queryClient } = createWrapper();
     const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');

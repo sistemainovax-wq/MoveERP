@@ -1,4 +1,5 @@
 import { api } from './api';
+import { apiService } from '@/services/apiService';
 import type { ApiResponse, Pagination } from '@/types/api';
 import type {
   AddParticipanteDTO,
@@ -17,15 +18,7 @@ interface ListOficinasPayload {
 export const OficinasService = {
   // Listar oficinas com filtros e paginação
   listar: async (params: ListOficinasParams = {}) => {
-    const searchParams = new URLSearchParams();
-
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined) {
-        searchParams.append(key, value.toString());
-      }
-    });
-
-    const response = await api.get<ListOficinasPayload>(`/oficinas?${searchParams.toString()}`);
+    const response = await apiService.getOficinas(params);
 
     if (!response.success) {
       return {
@@ -36,14 +29,13 @@ export const OficinasService = {
       } satisfies ApiResponse<Oficina[]>;
     }
 
-    const listData = response.data ?? { data: [], pagination: response.pagination };
-    const items = Array.isArray(listData.data) ? listData.data : [];
+    const data = Array.isArray(response.data) ? response.data : [];
 
     return {
       success: true,
       message: response.message,
-      data: items,
-      pagination: listData.pagination ?? response.pagination,
+      data,
+      pagination: response.pagination,
     } satisfies ApiResponse<Oficina[]>;
   },
 

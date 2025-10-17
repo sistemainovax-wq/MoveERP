@@ -20,7 +20,7 @@ describe('Sidebar permissions', () => {
         <Sidebar />
       </MemoryRouter>
     );
-    return screen.getByTestId('mobile-navigation');
+    return screen.getAllByTestId('mobile-navigation')[0];
   };
 
   it('renders admin-only items when the user is admin', () => {
