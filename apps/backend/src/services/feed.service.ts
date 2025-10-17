@@ -409,7 +409,7 @@ export class FeedService {
     }
   }
 
-  async deletePost(postId: number, userId: string, userRole: string): Promise<void> {
+  async deletePost(postId: number, userId: string, userRole: string, canModerate: boolean = false): Promise<void> {
     try {
       // Verificar se o post existe
       const postQuery = await this.pool.query(
@@ -424,7 +424,12 @@ export class FeedService {
       const post = postQuery.rows[0];
 
       // Verificar permissões
-      if (post.autor_id !== userId && !['super_admin', 'superadmin'].includes(userRole)) {
+      const normalizedRole = String(userRole || '').toLowerCase();
+      const isSuperAdmin = normalizedRole === 'superadmin' || normalizedRole === 'super_admin';
+      const isAdmin = normalizedRole === 'admin';
+      const isAuthor = String(post.autor_id) === String(userId);
+
+      if (!isAuthor && !canModerate && !isSuperAdmin && !isAdmin) {
         throw new Error('Sem permissão para excluir este post');
       }
 

@@ -341,7 +341,13 @@ router.delete(
   catchAsync(async (req: AuthenticatedRequest, res: Response) => {
     try {
       const { id } = req.params as any;
-      await feedService.deletePost(parseInt(String(id)), String((req as any).user?.id || ''), String((req as any).user?.role || ''));
+      const userId = String((req as any).user?.id || '');
+      const userRole = String((req as any).user?.role || (req as any).user?.papel || '');
+      const permissions = Array.isArray((req as any).user?.permissions)
+        ? ((req as any).user?.permissions as string[])
+        : [];
+      const canModerate = permissions.includes('feed.moderar');
+      await feedService.deletePost(parseInt(String(id)), userId, userRole, canModerate);
       return res.json(successResponse({ message: 'Post removido com sucesso' }));
     } catch (error) {
       loggerService.error('Erro ao deletar post:', error);

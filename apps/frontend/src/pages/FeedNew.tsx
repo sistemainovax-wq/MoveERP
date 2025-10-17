@@ -134,6 +134,12 @@ export default function Feed() {
   const [editingComment, setEditingComment] = useState<Record<number, boolean>>({});
   const [editCommentText, setEditCommentText] = useState<Record<number, string>>({});
 
+  const currentUserId = String((profile as any)?.id ?? '');
+  const normalizedRole = String((user as any)?.papel ?? (user as any)?.role ?? '').toLowerCase();
+  const hasFeedModerationPermission = Array.isArray(user?.permissions)
+    ? user.permissions.includes('feed.moderar')
+    : false;
+
   // Estados para estatísticas
   const [stats, setStats] = useState<Stats>({
     total_posts: 0,
@@ -868,23 +874,28 @@ export default function Feed() {
 
   // Verificar se o usuário pode editar/excluir um post
   const canModifyPost = (post: Post) => {
-    // 1. Autor do post pode sempre editar/excluir seus próprios posts
-    if (String(post.autor_id) === String((profile as any)?.id)) {
+    if (currentUserId && String(post.autor_id) === currentUserId) {
       return true;
     }
-    
-    // 2. Apenas superadmin pode editar/excluir posts de outros usuários
-    if ((user as any)?.papel === 'superadmin') {
+
+    if (hasFeedModerationPermission) {
       return true;
     }
-    
-    // 3. Admins comuns NÃO podem editar posts de outros usuários
+
+    if (normalizedRole === 'superadmin' || normalizedRole === 'super_admin') {
+      return true;
+    }
+
     return false;
   };
 
   const canModifyComment = (comment: Comment) => {
-    if (String(comment.autor_id) === String((profile as any)?.id)) return true;
-    if ((user as any)?.papel === 'superadmin') return true;
+    if (currentUserId && String(comment.autor_id) === currentUserId) {
+      return true;
+    }
+    if (normalizedRole === 'superadmin' || normalizedRole === 'super_admin') {
+      return true;
+    }
     return false;
   };
 

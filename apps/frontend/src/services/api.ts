@@ -13,34 +13,46 @@ type Beneficiaria = z.infer<typeof beneficiariaSchema>;
 // Wrapper fino para compatibilidade com axios-like
 type ResponseLike<T> = { data: T };
 
+type ApiEnvelope<T> = { success: boolean; data: T; message?: string };
+
+const isApiEnvelope = (value: unknown): value is ApiEnvelope<unknown> =>
+  Boolean(value) && typeof (value as { success?: unknown }).success === 'boolean';
+
+function toResponseLike<T>(result: unknown): ResponseLike<T> {
+  if (isApiEnvelope(result)) {
+    const envelope = result as ApiEnvelope<T>;
+    if (envelope.success) {
+      return { data: envelope.data };
+    }
+    throw new Error(envelope.message || 'Erro na requisição');
+  }
+
+  return { data: result as T };
+}
+
 async function wrapGet<T>(url: string, config?: any): Promise<ResponseLike<T>> {
   const res = await apiService.get<T>(url, config);
-  if (res.success) return { data: res.data as T };
-  throw new Error(res.message || 'Erro na requisição');
+  return toResponseLike<T>(res);
 }
 
 async function wrapPost<T>(url: string, data?: any, config?: any): Promise<ResponseLike<T>> {
   const res = await apiService.post<T>(url, data, config);
-  if (res.success) return { data: res.data as T };
-  throw new Error(res.message || 'Erro na requisição');
+  return toResponseLike<T>(res);
 }
 
 async function wrapPut<T>(url: string, data?: any, _config?: any): Promise<ResponseLike<T>> {
   const res = await apiService.put<T>(url, data);
-  if (res.success) return { data: res.data as T };
-  throw new Error(res.message || 'Erro na requisição');
+  return toResponseLike<T>(res);
 }
 
 async function wrapPatch<T>(url: string, data?: any, _config?: any): Promise<ResponseLike<T>> {
   const res = await apiService.patch<T>(url, data);
-  if (res.success) return { data: res.data as T };
-  throw new Error(res.message || 'Erro na requisição');
+  return toResponseLike<T>(res);
 }
 
 async function wrapDelete<T = any>(url: string, _config?: any): Promise<ResponseLike<T>> {
   const res = await apiService.delete<T>(url);
-  if (res.success) return { data: (res.data as T) };
-  throw new Error(res.message || 'Erro na requisição');
+  return toResponseLike<T>(res);
 }
 
 // Expor objeto `api` compatível com uso existente (get/post/... retornando {data})

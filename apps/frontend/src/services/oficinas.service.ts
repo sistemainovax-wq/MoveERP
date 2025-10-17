@@ -15,27 +15,48 @@ interface ListOficinasPayload {
   pagination?: Pagination & { totalPages?: number };
 }
 
+const isApiResponse = <T>(payload: unknown): payload is ApiResponse<T> =>
+  Boolean(payload) && typeof (payload as ApiResponse<T>).success === 'boolean';
+
 export const OficinasService = {
   // Listar oficinas com filtros e paginação
   listar: async (params: ListOficinasParams = {}) => {
     const response = await apiService.getOficinas(params);
 
-    if (!response.success) {
+    if (isApiResponse<Oficina[]>(response)) {
+      if (!response.success) {
+        return {
+          success: false,
+          message: response.message,
+          data: [],
+          pagination: response.pagination,
+        } satisfies ApiResponse<Oficina[]>;
+      }
+
+      const data = Array.isArray(response.data) ? response.data : [];
+
       return {
-        success: false,
+        success: true,
         message: response.message,
-        data: [],
+        data,
         pagination: response.pagination,
       } satisfies ApiResponse<Oficina[]>;
     }
 
-    const data = Array.isArray(response.data) ? response.data : [];
+    const fallbackPayload = response as ListOficinasPayload | Oficina[] | undefined;
+
+    if (fallbackPayload && !Array.isArray(fallbackPayload)) {
+      const data = Array.isArray(fallbackPayload.data) ? fallbackPayload.data : [];
+      return {
+        success: true,
+        data,
+        pagination: fallbackPayload.pagination,
+      } satisfies ApiResponse<Oficina[]>;
+    }
 
     return {
       success: true,
-      message: response.message,
-      data,
-      pagination: response.pagination,
+      data: Array.isArray(fallbackPayload) ? fallbackPayload : [],
     } satisfies ApiResponse<Oficina[]>;
   },
 
