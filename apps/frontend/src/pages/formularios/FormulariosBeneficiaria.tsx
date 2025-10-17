@@ -53,7 +53,8 @@ const FORM_TYPE_CONFIG: Record<
   },
   anamnese_social: {
     label: 'Anamnese Social (Novo)',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   ficha_evolucao: {
     label: 'Ficha de Evolução',
@@ -69,11 +70,13 @@ const FORM_TYPE_CONFIG: Record<
   },
   roda_vida: {
     label: 'Roda da Vida',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   plano_desenvolvimento: {
     label: 'Plano de Desenvolvimento',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   plano_acao: {
     label: 'Plano de Ação Individual',
@@ -81,19 +84,23 @@ const FORM_TYPE_CONFIG: Record<
   },
   triagem_inicial: {
     label: 'Triagem Inicial',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   avaliacao_risco: {
     label: 'Avaliação de Risco',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   acompanhamento_mensal: {
     label: 'Acompanhamento Mensal',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
   avaliacao_final: {
     label: 'Avaliação Final',
-    openPath: (_beneficiariaId, row) => `#/formularios/${row.tipo}`,
+    openPath: (_beneficiariaId, row) =>
+      `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`,
   },
 };
 
@@ -410,7 +417,7 @@ const buildStats = (dataset: Row[], meta?: { totais?: Partial<FormStats>; status
       location.hash = config.openPath(beneficiariaId, row);
       return;
     }
-    location.hash = `#/formularios/${row.tipo}`;
+    location.hash = `#/formularios/${row.tipo}?registro=${row.id}&beneficiaria_id=${row.beneficiaria_id}`;
   };
 
   const handleLoadMore = () => {
