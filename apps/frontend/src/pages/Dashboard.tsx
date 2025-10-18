@@ -255,7 +255,7 @@ export default function Dashboard() {
       {/* Cards de Conteúdo */}
       <div className="grid gap-6 md:grid-cols-2">
         {/* Atividades Recentes */}
-        <Card>
+        <Card className="flex flex-col h-full min-h-[22rem]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Heart className="h-5 w-5 text-primary" />
@@ -265,8 +265,8 @@ export default function Dashboard() {
               Últimas ações no sistema
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
+          <CardContent className="flex-1 overflow-hidden">
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-2">
               {loading ? (
                 <div className="text-sm text-muted-foreground">Carregando atividades...</div>
               ) : activitiesErrorMessage ? (
@@ -294,7 +294,7 @@ export default function Dashboard() {
         </Card>
 
         {/* Tarefas Pendentes */}
-        <Card>
+        <Card className="flex flex-col h-full min-h-[22rem]">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <ClipboardCheck className="h-5 w-5 text-primary" />
@@ -304,8 +304,8 @@ export default function Dashboard() {
               Ações que precisam de atenção
             </CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
+          <CardContent className="flex-1 overflow-hidden">
+            <div className="space-y-3 max-h-72 overflow-y-auto pr-2">
               {loading ? (
                 <div className="text-sm text-muted-foreground">Carregando tarefas...</div>
               ) : tasksErrorMessage ? (

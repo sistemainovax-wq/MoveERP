@@ -59,6 +59,7 @@ export default function AnamneseSocial() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
+  const [registroExistenteId, setRegistroExistenteId] = useState<number | null>(null);
   const [formData, setFormData] = useState<Partial<AnamneseSocialData>>({
     beneficiaria_id: parseInt(id || '0'),
     beneficios_sociais: [],
@@ -126,11 +127,13 @@ export default function AnamneseSocial() {
       if (registros.length > 0) {
         const registro = registros[0];
         const dados = (registro?.dados || {}) as Record<string, unknown>;
+        setRegistroExistenteId(Number(registro.id) || null);
         setFormData({ ...dados, beneficiaria_id: beneficiariaId });
       } else if (hasDraft && !restored) {
         // Se não houver registro no backend, tenta restaurar rascunho local
         restore(setFormData as any);
         toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
+        setRegistroExistenteId(null);
       }
     } catch (error) {
       // Se não existir, mantém os dados vazios
@@ -139,6 +142,7 @@ export default function AnamneseSocial() {
         restore(setFormData as any);
         toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
       }
+      setRegistroExistenteId(null);
     }
   };
 
@@ -155,7 +159,17 @@ export default function AnamneseSocial() {
         dados,
       };
 
-      const response = await formulariosApi.createFormulario('anamnese', payload);
+      let response: Awaited<ReturnType<typeof formulariosApi.createFormulario>>;
+      if (registroExistenteId) {
+        response = await formulariosApi.updateFormulario('anamnese', registroExistenteId, {
+          dados,
+        });
+      } else {
+        response = await formulariosApi.createFormulario('anamnese', payload);
+        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
+          setRegistroExistenteId((response.data as any).id);
+        }
+      }
 
       if (response.success) {
         clear();

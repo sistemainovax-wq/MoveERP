@@ -141,6 +141,18 @@ const extractTermoDados = (body: Record<string, any>) => {
 
 const router = Router();
 
+const prepareJsonUpdate = (hasField: boolean, value: unknown) => {
+  if (!hasField) {
+    return { shouldUpdate: false, payload: null };
+  }
+
+  if (value === null) {
+    return { shouldUpdate: true, payload: null };
+  }
+
+  return { shouldUpdate: true, payload: JSON.stringify(value) };
+};
+
 // ANAMNESE SOCIAL
 router.post('/anamnese', authenticateToken, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
@@ -190,8 +202,20 @@ router.get('/anamnese/:id/pdf', authenticateToken, async (req, res): Promise<voi
 router.put('/anamnese/:id', authenticateToken, async (req, res): Promise<void> => {
   try {
     const { id } = req.params as any;
-    const { dados } = (req.body ?? {}) as Record<string, any>;
-    const result = await pool.query('UPDATE anamnese_social SET dados = COALESCE($2::jsonb, dados) WHERE id = $1 RETURNING *', [id, JSON.stringify(dados || null)]);
+    const body = (req.body ?? {}) as Record<string, any>;
+    const hasDados = Object.prototype.hasOwnProperty.call(body, 'dados');
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasDados, body.dados);
+    const result = await pool.query(
+      `UPDATE anamnese_social
+         SET dados = CASE
+           WHEN $2::boolean = FALSE THEN dados
+           WHEN $3::text IS NULL THEN NULL
+           ELSE $3::jsonb
+         END
+       WHERE id = $1
+       RETURNING *`,
+      [id, shouldUpdate, payload]
+    );
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Anamnese não encontrada')); return; }
     res.json(successResponse(result.rows[0]));
     return;
@@ -262,8 +286,20 @@ router.get('/ficha-evolucao/beneficiaria/:beneficiariaId', authenticateToken, as
 router.put('/ficha-evolucao/:id', authenticateToken, async (req, res): Promise<void> => {
   try {
     const { id } = req.params as any;
-    const { dados } = (req.body ?? {}) as Record<string, any>;
-    const result = await pool.query('UPDATE ficha_evolucao SET dados = COALESCE($2::jsonb, dados) WHERE id = $1 RETURNING *', [id, JSON.stringify(dados || null)]);
+    const body = (req.body ?? {}) as Record<string, any>;
+    const hasDados = Object.prototype.hasOwnProperty.call(body, 'dados');
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasDados, body.dados);
+    const result = await pool.query(
+      `UPDATE ficha_evolucao
+         SET dados = CASE
+           WHEN $2::boolean = FALSE THEN dados
+           WHEN $3::text IS NULL THEN NULL
+           ELSE $3::jsonb
+         END
+       WHERE id = $1
+       RETURNING *`,
+      [id, shouldUpdate, payload]
+    );
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Ficha não encontrada')); return; }
     res.json(successResponse(result.rows[0]));
     return;
@@ -431,6 +467,8 @@ router.put('/termos-consentimento/:id', authenticateToken, async (req: Authentic
     const { id } = req.params as any;
     const body = (req.body ?? {}) as Record<string, any>;
     const dados = extractTermoDados(body);
+    const hasDados = Object.prototype.hasOwnProperty.call(body, 'dados') || (dados && Object.keys(dados).length > 0);
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasDados, dados);
     const tipo = resolveTermoTipo(dados, body);
     const versaoTexto = resolveTermoVersao(dados, body);
     const decisao = resolveTermoDecisao(dados, body);
@@ -450,18 +488,23 @@ router.put('/termos-consentimento/:id', authenticateToken, async (req: Authentic
 
     const result = await pool.query(
       `UPDATE termos_consentimento
-          SET dados = $2::jsonb,
-              tipo = $3,
-              versao_texto = $4,
-              decisao = $5,
-              base_legal = $6,
-              evidencia = COALESCE($7::jsonb, evidencia)
+          SET dados = CASE
+                WHEN $2::boolean = FALSE THEN dados
+                WHEN $3::text IS NULL THEN NULL
+                ELSE $3::jsonb
+              END,
+              tipo = $4,
+              versao_texto = $5,
+              decisao = $6,
+              base_legal = $7,
+              evidencia = COALESCE($8::jsonb, evidencia)
         WHERE id = $1
         RETURNING id, beneficiaria_id, dados, created_at, revogado_em, revogado_por, revogacao_motivo,
                   tipo, versao_texto, decisao, base_legal, evidencia`,
       [
         id,
-        JSON.stringify(dados ?? {}),
+        shouldUpdate,
+        payload,
         tipo,
         versaoTexto,
         decisao,
@@ -535,10 +578,20 @@ router.get('/roda-vida/:id', authenticateToken, async (req, res): Promise<void> 
 router.put('/roda-vida/:id', authenticateToken, async (req, res): Promise<void> => {
   try {
     const { id } = req.params as any;
-    const { dados } = (req.body ?? {}) as Record<string, any>;
+    const body = (req.body ?? {}) as Record<string, any>;
+    const hasDados = Object.prototype.hasOwnProperty.call(body, 'dados');
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasDados, body.dados);
     const result = await pool.query(
-      'UPDATE formularios SET dados = COALESCE($2::jsonb, dados), updated_at = NOW() WHERE id = $1 AND tipo = $3 RETURNING *',
-      [id, JSON.stringify(dados || null), 'roda_vida']
+      `UPDATE formularios
+         SET dados = CASE
+               WHEN $2::boolean = FALSE THEN dados
+               WHEN $3::text IS NULL THEN NULL
+               ELSE $3::jsonb
+             END,
+             updated_at = NOW()
+       WHERE id = $1 AND tipo = $4
+       RETURNING *`,
+      [id, shouldUpdate, payload, 'roda_vida']
     );
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Roda da Vida não encontrada')); return; }
     res.json(successResponse(result.rows[0]));
@@ -613,13 +666,23 @@ router.get('/visao-holistica/beneficiaria/:beneficiariaId', authenticateToken, a
 router.put('/visao-holistica/:id', authenticateToken, async (req, res): Promise<void> => {
   try {
     const { id } = req.params as any;
-    const { dados } = (req.body || {}) as any;
-    // Permitir atualizar passando o objeto completo (sem beneficiaria_id)
-    const payload = dados ?? req.body;
-
+    const rawBody = (req.body ?? {}) as Record<string, any>;
+    const hasExplicitDados = Object.prototype.hasOwnProperty.call(rawBody, 'dados');
+    const payloadSource = hasExplicitDados ? rawBody.dados : rawBody;
+    const hasContent =
+      hasExplicitDados ||
+      (payloadSource && typeof payloadSource === 'object' && Object.keys(payloadSource as Record<string, any>).length > 0);
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasContent, payloadSource);
     const result = await pool.query(
-      'UPDATE visao_holistica SET dados = COALESCE($2::jsonb, dados) WHERE id = $1 RETURNING *',
-      [id, JSON.stringify(payload || null)]
+      `UPDATE visao_holistica
+         SET dados = CASE
+               WHEN $2::boolean = FALSE THEN dados
+               WHEN $3::text IS NULL THEN NULL
+               ELSE $3::jsonb
+             END
+       WHERE id = $1
+       RETURNING *`,
+      [id, shouldUpdate, payload]
     );
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Registro não encontrado')); return; }
     res.json(successResponse(result.rows[0]));
@@ -866,10 +929,24 @@ router.get('/:tipo/:id', authenticateToken, async (req: AuthenticatedRequest, re
 router.put('/:tipo/:id', authenticateToken, async (req: AuthenticatedRequest, res): Promise<void> => {
   try {
     const { tipo, id } = req.params as any;
-    const { dados, status, observacoes } = (req.body || {}) as any;
+    const body = (req.body || {}) as Record<string, any>;
+    const hasDados = Object.prototype.hasOwnProperty.call(body, 'dados');
+    const { shouldUpdate, payload } = prepareJsonUpdate(hasDados, body.dados);
+    const statusParam = body.status ?? null;
+    const observacoesParam = body.observacoes ?? null;
     const result = await pool.query(
-      'UPDATE formularios SET dados = COALESCE($2::jsonb, dados), status = COALESCE($3, status), observacoes = COALESCE($4, observacoes), updated_at = NOW() WHERE id = $1 AND tipo = $5 RETURNING *',
-      [id, JSON.stringify(dados || null), status || null, observacoes || null, tipo]
+      `UPDATE formularios
+         SET dados = CASE
+               WHEN $2::boolean = FALSE THEN dados
+               WHEN $3::text IS NULL THEN NULL
+               ELSE $3::jsonb
+             END,
+             status = COALESCE($4, status),
+             observacoes = COALESCE($5, observacoes),
+             updated_at = NOW()
+       WHERE id = $1 AND tipo = $6
+       RETURNING *`,
+      [id, shouldUpdate, payload, statusParam, observacoesParam, tipo]
     );
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Formulário não encontrado')); return; }
     res.json(successResponse(result.rows[0]));

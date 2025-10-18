@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Save, Target, TrendingUp, Heart, Home, Users, Briefcase, GraduationCap, Smile } from 'lucide-react';
 import { apiService, formulariosApi } from '@/services/apiService';
+import { cn } from '@/lib/utils';
 
 interface RodaVidaData {
   beneficiaria_id: number;
@@ -189,17 +190,33 @@ export default function RodaVida() {
     }
   };
 
-  const getScoreColor = (score: number) => {
-    if (score <= 3) return 'text-red-500';
-    if (score <= 6) return 'text-yellow-500';
-    return 'text-green-500';
-  };
+type ScoreVariant = 'low' | 'medium' | 'high';
 
-  const getScoreBackground = (score: number) => {
-    if (score <= 3) return 'bg-red-50';
-    if (score <= 6) return 'bg-yellow-50';
-    return 'bg-green-50';
-  };
+const scoreVariantFor = (score: number): ScoreVariant => {
+  if (score <= 3) return 'low';
+  if (score <= 6) return 'medium';
+  return 'high';
+};
+
+const SCORE_STYLES: Record<ScoreVariant, { card: string; score: string }> = {
+  low: {
+    card: 'bg-red-50/90 dark:bg-red-500/15 border border-red-100 dark:border-red-500/40 shadow-sm shadow-red-500/10',
+    score: 'text-red-600 dark:text-red-300'
+  },
+  medium: {
+    card: 'bg-amber-50/90 dark:bg-amber-500/15 border border-amber-100 dark:border-amber-500/40 shadow-sm shadow-amber-500/10',
+    score: 'text-amber-600 dark:text-amber-200'
+  },
+  high: {
+    card: 'bg-emerald-50/90 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/40 shadow-sm shadow-emerald-500/10',
+    score: 'text-emerald-600 dark:text-emerald-200'
+  }
+};
+
+const getScoreClasses = (score: number) => {
+  const variant = scoreVariantFor(score);
+  return SCORE_STYLES[variant];
+};
 
   const calcularMedia = () => {
     const scores = areasRodaVida.map(area => formData[area.key as keyof RodaVidaData] as number || 0);
@@ -251,9 +268,14 @@ export default function RodaVida() {
           {areasRodaVida.map((area) => {
             const score = formData[area.key as keyof RodaVidaData] as number || 0;
             const IconComponent = area.icon;
+            const { card: cardClasses, score: scoreClasses } = getScoreClasses(score);
             
             return (
-              <Card key={area.key} className={`${getScoreBackground(score)} border-l-4`} style={{ borderLeftColor: area.color }}>
+              <Card
+                key={area.key}
+                className={cn('border-l-4 transition-colors duration-200', cardClasses)}
+                style={{ borderLeftColor: area.color }}
+              >
                 <CardHeader className="pb-4">
                   <CardTitle className="flex items-center gap-2 text-lg">
                     <IconComponent className="h-5 w-5" style={{ color: area.color }} />
@@ -264,7 +286,7 @@ export default function RodaVida() {
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
                       <Label>Nível de Satisfação</Label>
-                      <span className={`text-2xl font-bold ${getScoreColor(score)}`}>
+                      <span className={cn('text-2xl font-bold', scoreClasses)}>
                         {score}
                       </span>
                     </div>
