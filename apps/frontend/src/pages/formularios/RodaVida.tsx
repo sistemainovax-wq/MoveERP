@@ -6,7 +6,8 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { ArrowLeft, Save, Target, TrendingUp, Heart, Home, Users, Briefcase, GraduationCap, Smile } from 'lucide-react';
-import { apiService, formulariosApi } from '@/services/apiService';
+import { apiService } from '@/services/apiService';
+import { useFormulario } from '@/hooks/useFormulario';
 import { cn } from '@/lib/utils';
 
 interface RodaVidaData {
@@ -45,6 +46,36 @@ interface RodaVidaData {
   responsavel_preenchimento: string;
 }
 
+const createInitialRodaVidaData = (beneficiariaId: number): Partial<RodaVidaData> => ({
+  beneficiaria_id: beneficiariaId,
+  saude_fisica: 5,
+  saude_mental: 5,
+  relacionamentos_familiares: 5,
+  relacionamentos_amigos: 5,
+  vida_amorosa: 5,
+  carreira_profissional: 5,
+  financas: 5,
+  crescimento_pessoal: 5,
+  lazer_diversao: 5,
+  contribuicao_social: 5,
+  espiritualidade: 5,
+  moradia_ambiente: 5,
+  reflexoes_saude_fisica: '',
+  reflexoes_saude_mental: '',
+  reflexoes_relacionamentos: '',
+  reflexoes_carreira: '',
+  reflexoes_financas: '',
+  reflexoes_crescimento: '',
+  reflexoes_outras: '',
+  areas_prioritarias: [],
+  metas_curto_prazo: '',
+  metas_medio_prazo: '',
+  metas_longo_prazo: '',
+  observacoes: '',
+  data_preenchimento: new Date().toISOString(),
+  responsavel_preenchimento: 'Usuário Logado'
+});
+
 const areasRodaVida = [
   { key: 'saude_fisica', label: 'Saúde Física', icon: Heart, color: '#ef4444' },
   { key: 'saude_mental', label: 'Saúde Mental', icon: Smile, color: '#8b5cf6' },
@@ -63,130 +94,74 @@ const areasRodaVida = [
 export default function RodaVida() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [beneficiaria, setBeneficiaria] = useState<any>(null);
   const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
-  const [formData, setFormData] = useState<Partial<RodaVidaData>>({
-    beneficiaria_id: beneficiariaId,
-    // Inicializar todas as áreas com 5 (neutro)
-    saude_fisica: 5,
-    saude_mental: 5,
-    relacionamentos_familiares: 5,
-    relacionamentos_amigos: 5,
-    vida_amorosa: 5,
-    carreira_profissional: 5,
-    financas: 5,
-    crescimento_pessoal: 5,
-    lazer_diversao: 5,
-    contribuicao_social: 5,
-    espiritualidade: 5,
-    moradia_ambiente: 5,
-    areas_prioritarias: [],
-    data_preenchimento: new Date().toISOString(),
-    responsavel_preenchimento: 'Usuário Logado'
+  const [beneficiaria, setBeneficiaria] = useState<any>(null);
+
+  const initialFormData = useMemo(() => createInitialRodaVidaData(beneficiariaId), [beneficiariaId]);
+
+  const mapFromApi = useCallback(
+    (dados: unknown) => {
+      const base = createInitialRodaVidaData(beneficiariaId);
+      if (!dados || typeof dados !== 'object') return base;
+      const typed = dados as Partial<RodaVidaData>;
+      return {
+        ...base,
+        ...typed,
+        areas_prioritarias: Array.isArray(typed?.areas_prioritarias) ? typed.areas_prioritarias : []
+      };
+    },
+    [beneficiariaId]
+  );
+
+  const mapToApi = useCallback((data: Partial<RodaVidaData>) => {
+    const { beneficiaria_id: _ignored, ...rest } = data;
+    return { dados: rest };
+  }, []);
+
+  const {
+    formData,
+    setFormData,
+    isLoading: formularioLoading,
+    isSaving: formularioSaving,
+    save: salvarFormularioPersistido
+  } = useFormulario<Partial<RodaVidaData>>({
+    tipo: 'roda_vida',
+    beneficiariaId,
+    initialData: initialFormData,
+    mapFromApi,
+    mapToApi
   });
 
   useEffect(() => {
-    if (id) {
-      carregarBeneficiaria();
-      carregarRodaVida();
-    }
+    if (!id) return;
+    const carregarBeneficiaria = async () => {
+      try {
+        const response = await apiService.getBeneficiaria(id);
+        if (response.success) {
+          setBeneficiaria(response.data);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar beneficiária:', error);
+      }
+    };
+    carregarBeneficiaria();
   }, [id]);
 
   useEffect(() => {
-    if (beneficiariaId) {
-      setFormData((prev) => ({
-        ...prev,
-        beneficiaria_id: beneficiariaId,
-      }));
-    }
-  }, [beneficiariaId]);
-
-  const [registroExistenteId, setRegistroExistenteId] = useState<number | null>(null);
-
-  const carregarBeneficiaria = async () => {
-    try {
-      const response = await apiService.getBeneficiaria(id!);
-      if (response.success) {
-        setBeneficiaria(response.data);
-      }
-    } catch (error) {
-      console.error('Erro ao carregar beneficiária:', error);
-    }
-  };
-
-  const carregarRodaVida = async () => {
-    try {
-      if (!beneficiariaId) return;
-
-      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
-        tipo: 'roda_vida',
-        page: 1,
-        limit: 1,
-      });
-
-      if (!response.success) {
-        throw new Error(response.message || 'Erro ao carregar Roda da Vida');
-      }
-
-      const registrosRaw = response.data;
-      const registros =
-        Array.isArray(registrosRaw?.data) ? registrosRaw.data :
-        Array.isArray(registrosRaw) ? registrosRaw :
-        [];
-
-      if (registros.length > 0) {
-        const registro = registros[0];
-        const dados = (registro?.dados || {}) as Partial<RodaVidaData>;
-        setRegistroExistenteId(Number(registro.id) || null);
-        setFormData({
-          ...dados,
-          beneficiaria_id: beneficiariaId,
-          areas_prioritarias: Array.isArray(dados?.areas_prioritarias) ? dados.areas_prioritarias : [],
-        });
-      } else {
-        setRegistroExistenteId(null);
-      }
-    } catch (error) {
-      console.log('Roda da Vida não encontrada, criando nova');
-      setRegistroExistenteId(null);
-    }
-  };
+    setFormData((prev) => ({
+      ...prev,
+      beneficiaria_id: beneficiariaId
+    }));
+  }, [beneficiariaId, setFormData]);
 
   const salvarRodaVida = async () => {
     try {
-      setLoading(true);
-      if (!beneficiariaId) {
-        throw new Error('ID da beneficiária inválido');
-      }
-
-      const { beneficiaria_id: _, ...dados } = formData;
-      const payloadDados = {
-        ...dados,
-      };
-
-      let response;
-      if (registroExistenteId) {
-        response = await formulariosApi.updateFormulario('roda-vida', registroExistenteId, {
-          dados: payloadDados,
-        });
-      } else {
-        response = await formulariosApi.createFormulario('roda-vida', {
-          beneficiaria_id: beneficiariaId,
-          dados: payloadDados,
-        });
-        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
-          setRegistroExistenteId((response.data as any).id);
-        }
-      }
-
-      if (response.success) {
+      const response = await salvarFormularioPersistido();
+      if (response?.success) {
         navigate(`/beneficiarias/${id}`);
       }
     } catch (error) {
       console.error('Erro ao salvar roda da vida:', error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -456,9 +431,9 @@ const getScoreClasses = (score: number) => {
           <Button variant="outline" onClick={() => navigate(`/beneficiarias/${id}`)}>
             Cancelar
           </Button>
-          <Button onClick={salvarRodaVida} disabled={loading}>
+          <Button onClick={salvarRodaVida} disabled={formularioSaving || formularioLoading}>
             <Save className="h-4 w-4 mr-2" />
-            {loading ? 'Salvando...' : 'Salvar Roda da Vida'}
+            {formularioSaving ? 'Salvando...' : formularioLoading ? 'Carregando...' : 'Salvar Roda da Vida'}
           </Button>
         </div>
       </div>

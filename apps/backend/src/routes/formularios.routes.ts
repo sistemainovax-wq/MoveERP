@@ -113,6 +113,10 @@ const resolveTermoDecisao = (dados: Record<string, any>, body: Record<string, an
   const acceptedValue =
     body.aceito ?? body.aceite ?? dados.aceito ?? dados.aceite ?? body.decisao ?? dados.decisao ?? null;
 
+  if (acceptedValue === null || typeof acceptedValue === 'undefined') {
+    return undefined;
+  }
+
   if (typeof acceptedValue === 'string') {
     return acceptedValue.toLowerCase() === 'true' || acceptedValue.toLowerCase() === 'granted' ? 'granted' : 'denied';
   }
@@ -486,8 +490,7 @@ router.put('/termos-consentimento/:id', authenticateToken, async (req: Authentic
       }
     }
 
-    const result = await pool.query(
-      `UPDATE termos_consentimento
+    const updateQuery = `UPDATE termos_consentimento
           SET dados = CASE
                 WHEN $2::boolean = FALSE THEN dados
                 WHEN $3::text IS NULL THEN NULL
@@ -495,23 +498,35 @@ router.put('/termos-consentimento/:id', authenticateToken, async (req: Authentic
               END,
               tipo = $4,
               versao_texto = $5,
-              decisao = $6,
-              base_legal = $7,
-              evidencia = COALESCE($8::jsonb, evidencia)
+              ${typeof decisao === 'undefined' ? '' : 'decisao = $6,'}
+              base_legal = $${typeof decisao === 'undefined' ? 6 : 7},
+              evidencia = COALESCE($${typeof decisao === 'undefined' ? 7 : 8}::jsonb, evidencia)
         WHERE id = $1
         RETURNING id, beneficiaria_id, dados, created_at, revogado_em, revogado_por, revogacao_motivo,
-                  tipo, versao_texto, decisao, base_legal, evidencia`,
-      [
-        id,
-        shouldUpdate,
-        payload,
-        tipo,
-        versaoTexto,
-        decisao,
-        baseLegal,
-        payloadEvidencia,
-      ]
-    );
+                  tipo, versao_texto, decisao, base_legal, evidencia`;
+
+    const params = typeof decisao === 'undefined'
+      ? [
+          id,
+          shouldUpdate,
+          payload,
+          tipo,
+          versaoTexto,
+          baseLegal,
+          payloadEvidencia,
+        ]
+      : [
+          id,
+          shouldUpdate,
+          payload,
+          tipo,
+          versaoTexto,
+          decisao,
+          baseLegal,
+          payloadEvidencia,
+        ];
+
+    const result = await pool.query(updateQuery, params);
     if (result.rowCount === 0) { res.status(404).json(errorResponse('Termo não encontrado')); return; }
     res.json(successResponse(formatTermoConsentimento(result.rows[0])));
     return;

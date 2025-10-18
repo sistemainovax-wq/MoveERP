@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,10 +8,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ArrowLeft, Save, FileText, User, Home, Heart, Users, Briefcase, GraduationCap, ChevronLeft, ChevronRight } from 'lucide-react';
-import { apiService, formulariosApi } from '@/services/apiService';
-import useAutosave from '@/hooks/useAutosave';
+import { apiService } from '@/services/apiService';
 import { useToast } from '@/components/ui/use-toast';
 import { Stepper } from '@/components/ui/stepper';
+import { useFormulario } from '@/hooks/useFormulario';
 
 interface AnamneseSocialData {
   beneficiaria_id: number;
@@ -57,129 +57,91 @@ interface AnamneseSocialData {
 export default function AnamneseSocial() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(false);
-  const [beneficiaria, setBeneficiaria] = useState<any>(null);
-  const [registroExistenteId, setRegistroExistenteId] = useState<number | null>(null);
-  const [formData, setFormData] = useState<Partial<AnamneseSocialData>>({
-    beneficiaria_id: parseInt(id || '0'),
-    beneficios_sociais: [],
-    areas_interesse: [],
-    uso_medicamentos: false,
-    acompanhamento_medico: false,
-    data_preenchimento: new Date().toISOString(),
-    responsavel_preenchimento: 'Usuário Logado'
-  });
-
   const beneficiariaId = useMemo(() => parseInt(id ?? '0', 10), [id]);
-  const autosaveKey = `autosave:anamnese:${id}`;
   const { toast } = useToast();
-  const { hasDraft, restored, restore, clear } = useAutosave({ key: autosaveKey, data: formData, debounceMs: 1000, enabled: true });
+  const [beneficiaria, setBeneficiaria] = useState<any>(null);
   const [step, setStep] = useState(0);
 
+  const initialFormData = useMemo(() => createInitialAnamneseData(beneficiariaId), [beneficiariaId]);
+  const autosaveKey = `autosave:anamnese:${id}`;
+
+  const mapFromApi = useCallback(
+    (dados: unknown) => ({
+      ...createInitialAnamneseData(beneficiariaId),
+      ...(dados && typeof dados === 'object' ? (dados as Record<string, unknown>) : {})
+    }),
+    [beneficiariaId]
+  );
+
+  const mapToApi = useCallback((data: Partial<AnamneseSocialData>) => {
+    const { beneficiaria_id: _ignored, ...rest } = data;
+    return { dados: rest };
+  }, []);
+
+  const {
+    formData,
+    setFormData,
+    isLoading: formularioLoading,
+    isSaving: formularioSaving,
+    save: salvarFormularioPersistido,
+    hasDraft,
+    draftRestored,
+    restoreDraft,
+    clearDraft
+  } = useFormulario<Partial<AnamneseSocialData>>({
+    tipo: 'anamnese',
+    beneficiariaId,
+    initialData: initialFormData,
+    draftKey: autosaveKey,
+    autosaveOptions: { debounceMs: 1000 },
+    mapFromApi,
+    mapToApi
+  });
+
   useEffect(() => {
-    if (id) {
-      carregarBeneficiaria();
-      carregarAnamnese();
-    }
+    if (!id) return;
+    const carregarBeneficiaria = async () => {
+      try {
+        const response = await apiService.getBeneficiaria(id);
+        if (response.success) {
+          setBeneficiaria(response.data);
+        }
+      } catch (error) {
+        console.error('Erro ao carregar beneficiária:', error);
+      }
+    };
+    carregarBeneficiaria();
   }, [id]);
 
-  // Oferece restauração de rascunho ao carregar
   useEffect(() => {
-    if (hasDraft && !restored) {
-      toast({
-        title: 'Rascunho disponível',
-        description: 'Detectamos um rascunho não enviado. Deseja restaurar?',
-      });
+    if (hasDraft && !draftRestored) {
+      const restored = restoreDraft();
+      if (restored) {
+        toast({
+          title: 'Rascunho restaurado',
+          description: 'Continue de onde parou.'
+        });
+      }
     }
-  }, [hasDraft, restored, toast]);
+  }, [hasDraft, draftRestored, restoreDraft, toast]);
 
-  const carregarBeneficiaria = async () => {
-    try {
-      const response = await apiService.getBeneficiaria(id!);
-      if (response.success) {
-        setBeneficiaria(response.data);
-      }
-    } catch (error) {
-      console.error('Erro ao carregar beneficiária:', error);
-    }
-  };
-
-  const carregarAnamnese = async () => {
-    try {
-      if (!beneficiariaId) return;
-
-      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
-        tipo: 'anamnese',
-        page: 1,
-        limit: 1,
-      });
-
-      if (!response.success) {
-        throw new Error(response.message || 'Erro ao carregar anamnese');
-      }
-
-      const registrosRaw = response.data;
-      const registros =
-        Array.isArray(registrosRaw?.data) ? registrosRaw.data :
-        Array.isArray(registrosRaw) ? registrosRaw :
-        [];
-
-      if (registros.length > 0) {
-        const registro = registros[0];
-        const dados = (registro?.dados || {}) as Record<string, unknown>;
-        setRegistroExistenteId(Number(registro.id) || null);
-        setFormData({ ...dados, beneficiaria_id: beneficiariaId });
-      } else if (hasDraft && !restored) {
-        // Se não houver registro no backend, tenta restaurar rascunho local
-        restore(setFormData as any);
-        toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
-        setRegistroExistenteId(null);
-      }
-    } catch (error) {
-      // Se não existir, mantém os dados vazios
-      console.log('Anamnese não encontrada, criando nova');
-      if (hasDraft && !restored) {
-        restore(setFormData as any);
-        toast({ title: 'Rascunho restaurado', description: 'Continue de onde parou.' });
-      }
-      setRegistroExistenteId(null);
-    }
-  };
+  useEffect(() => {
+    setFormData((prev) => ({
+      ...prev,
+      beneficiaria_id: beneficiariaId
+    }));
+  }, [beneficiariaId, setFormData]);
 
   const salvarAnamnese = async () => {
     try {
-      setLoading(true);
-      if (!beneficiariaId) {
-        throw new Error('ID da beneficiária inválido');
-      }
-
-      const { beneficiaria_id: _, ...dados } = formData;
-      const payload = {
-        beneficiaria_id: beneficiariaId,
-        dados,
-      };
-
-      let response: Awaited<ReturnType<typeof formulariosApi.createFormulario>>;
-      if (registroExistenteId) {
-        response = await formulariosApi.updateFormulario('anamnese', registroExistenteId, {
-          dados,
-        });
-      } else {
-        response = await formulariosApi.createFormulario('anamnese', payload);
-        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
-          setRegistroExistenteId((response.data as any).id);
-        }
-      }
-
-      if (response.success) {
-        clear();
+      const response = await salvarFormularioPersistido();
+      if (response?.success) {
+        clearDraft();
         toast({ title: 'Anamnese salva', description: 'Seus dados foram salvos com sucesso.' });
         navigate(`/beneficiarias/${id}`);
       }
     } catch (error) {
       console.error('Erro ao salvar anamnese:', error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -611,9 +573,9 @@ export default function AnamneseSocial() {
             <Button variant="outline" onClick={() => navigate(`/beneficiarias/${id}`)}>
               Cancelar
             </Button>
-            <Button onClick={salvarAnamnese} disabled={loading}>
+            <Button onClick={salvarAnamnese} disabled={formularioSaving || formularioLoading}>
               <Save className="h-4 w-4 mr-2" />
-              {loading ? 'Salvando...' : 'Salvar Anamnese'}
+              {formularioSaving ? 'Salvando...' : formularioLoading ? 'Carregando...' : 'Salvar Anamnese'}
             </Button>
           </div>
         </div>

@@ -8,7 +8,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { ArrowLeft, Eye, Target, TrendingUp, AlertCircle, CheckCircle, Brain, Heart, Users, Loader2 } from 'lucide-react';
-import { apiService, formulariosApi } from '@/services/apiService';
+import { apiService } from '@/services/apiService';
+import { listFormulariosBeneficiaria } from '@/services/api/formularios';
+import { useFormulario } from '@/hooks/useFormulario';
 import { formatDate } from '@/lib/dayjs';
 
 interface VisaoHolistica {
@@ -152,11 +154,43 @@ export default function VisaoHolistica() {
   const [beneficiaria, setBeneficiaria] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dimensoes' | 'sintese' | 'profissional'>('dimensoes');
-  const [visaoData, setVisaoData] = useState<Partial<VisaoHolistica>>(createDefaultVisaoData(beneficiariaId));
   const [visoes, setVisoes] = useState<VisaoHolisticaRegistro[]>([]);
   const [visoesLoading, setVisoesLoading] = useState(false);
   const [visoesError, setVisoesError] = useState<string | null>(null);
   const [selectedVisaoId, setSelectedVisaoId] = useState<number | 'nova'>('nova');
+  const autosaveKey = useMemo(() => `autosave:visao_holistica:${beneficiariaId}`, [beneficiariaId]);
+
+  const mapFromApi = useCallback(
+    (dados: unknown) => mergeVisaoDados(beneficiariaId, dados as Partial<VisaoHolistica> | undefined),
+    [beneficiariaId]
+  );
+
+  const mapToApi = useCallback((dados: Partial<VisaoHolistica>) => {
+    const { beneficiaria_id: _ignored, ...rest } = dados;
+    return { dados: rest };
+  }, []);
+
+  const {
+    formData: visaoData,
+    setFormData: setVisaoData,
+    registroId: visaoRegistroId,
+    isLoading: formularioLoading,
+    isSaving: formularioSaving,
+    save: salvarFormularioPersistido,
+    hydrate,
+    hasDraft,
+    draftRestored,
+    restoreDraft,
+    clearDraft
+  } = useFormulario<Partial<VisaoHolistica>>({
+    tipo: 'visao_holistica',
+    beneficiariaId,
+    initialData: createDefaultVisaoData(beneficiariaId),
+    draftKey: autosaveKey,
+    autosaveOptions: { debounceMs: 1000 },
+    mapFromApi,
+    mapToApi
+  });
 
   const dimensoes = [
     { key: 'saude_fisica', label: 'Saúde Física', icon: Heart, color: 'text-red-500' },
@@ -176,14 +210,20 @@ export default function VisaoHolistica() {
   }, [id]);
 
   useEffect(() => {
-    setVisaoData(createDefaultVisaoData(beneficiariaId));
     setSelectedVisaoId('nova');
-  }, [beneficiariaId]);
+    hydrate(null);
+  }, [beneficiariaId, hydrate]);
+
+  useEffect(() => {
+    if (hasDraft && !draftRestored) {
+      restoreDraft();
+    }
+  }, [hasDraft, draftRestored, restoreDraft]);
 
   const carregarVisoes = useCallback(async (focusId?: number | 'nova') => {
     if (!beneficiariaId) {
       setVisoes([]);
-      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      hydrate(null);
       setSelectedVisaoId('nova');
       return;
     }
@@ -191,7 +231,7 @@ export default function VisaoHolistica() {
     try {
       setVisoesLoading(true);
       setVisoesError(null);
-      const response = await formulariosApi.listFormulariosBeneficiaria(beneficiariaId, {
+      const response = await listFormulariosBeneficiaria(beneficiariaId, {
         tipo: 'visao_holistica',
         page: 1,
         limit: 25,
@@ -232,22 +272,22 @@ export default function VisaoHolistica() {
       }
 
       if (nextSelection === 'nova') {
-        setVisaoData(createDefaultVisaoData(beneficiariaId));
+        hydrate(null);
+        setSelectedVisaoId('nova');
       } else {
         const registroSelecionado = parsed.find((registro) => registro.id === nextSelection);
-        setVisaoData(mergeVisaoDados(beneficiariaId, registroSelecionado?.dados));
+        hydrate(nextSelection, registroSelecionado?.dados);
+        setSelectedVisaoId(nextSelection);
       }
-
-      setSelectedVisaoId(nextSelection);
     } catch (err) {
       setVisoes([]);
       setSelectedVisaoId('nova');
-      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      hydrate(null);
       setVisoesError((err as Error).message || 'Não foi possível carregar o histórico.');
     } finally {
       setVisoesLoading(false);
     }
-  }, [beneficiariaId]);
+  }, [beneficiariaId, hydrate]);
 
   useEffect(() => {
     carregarVisoes();
@@ -283,46 +323,22 @@ export default function VisaoHolistica() {
 
   const salvarVisaoHolistica = async () => {
     try {
-      setLoading(true);
-      if (!beneficiariaId) {
-        throw new Error('ID da beneficiária inválido');
-      }
-
-      const { beneficiaria_id: _, ...dados } = visaoData;
-      const payloadDados = {
-        ...dados,
-      };
-
-      let response;
-      let novoId: number | undefined;
-
-      if (selectedVisaoId === 'nova') {
-        response = await formulariosApi.createFormulario('visao-holistica', {
-          beneficiaria_id: beneficiariaId,
-          dados: payloadDados,
-        });
-        if (response.success && response.data && typeof (response.data as any)?.id === 'number') {
-          novoId = (response.data as any).id;
-        }
-      } else {
-        response = await formulariosApi.updateFormulario('visao-holistica', selectedVisaoId, {
-          dados: payloadDados,
-        });
-        novoId = selectedVisaoId;
-      }
-
-      if (response.success) {
+      const response = await salvarFormularioPersistido();
+      if (response?.success) {
+        clearDraft();
         alert('Visão Holística salva com sucesso!');
+        const novoId =
+          response.data && typeof (response.data as any)?.id === 'number'
+            ? (response.data as any).id
+            : visaoRegistroId ?? undefined;
         await carregarVisoes(novoId ?? 'nova');
         navigate(`/beneficiarias/${id}`);
-      } else {
+      } else if (response) {
         alert(`Erro ao salvar visão holística: ${response.message}`);
       }
     } catch (error) {
       console.error('Erro ao salvar visão holística:', error);
       alert('Erro ao salvar visão holística');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -360,20 +376,20 @@ export default function VisaoHolistica() {
   const handleSelecionarVisao = (value: string) => {
     if (value === 'nova') {
       setSelectedVisaoId('nova');
-      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      hydrate(null);
       return;
     }
 
     const registroId = Number(value);
     if (!Number.isFinite(registroId)) {
       setSelectedVisaoId('nova');
-      setVisaoData(createDefaultVisaoData(beneficiariaId));
+      hydrate(null);
       return;
     }
 
     const registro = visoes.find((item) => item.id === registroId);
     setSelectedVisaoId(registroId);
-    setVisaoData(mergeVisaoDados(beneficiariaId, registro?.dados));
+    hydrate(registroId, registro?.dados);
   };
 
   const visaoSelecionada = selectedVisaoId === 'nova'
@@ -800,9 +816,17 @@ export default function VisaoHolistica() {
             </Card>
 
             <div className="flex justify-end">
-              <Button onClick={salvarVisaoHolistica} disabled={loading} size="lg">
+              <Button
+                onClick={salvarVisaoHolistica}
+                disabled={loading || formularioSaving || formularioLoading}
+                size="lg"
+              >
                 <CheckCircle className="h-4 w-4 mr-2" />
-                {loading ? 'Salvando...' : 'Salvar Visão Holística'}
+                {formularioSaving
+                  ? 'Salvando...'
+                  : formularioLoading
+                    ? 'Carregando...'
+                    : 'Salvar Visão Holística'}
               </Button>
             </div>
           </div>
