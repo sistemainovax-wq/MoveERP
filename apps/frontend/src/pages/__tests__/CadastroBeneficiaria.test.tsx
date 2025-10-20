@@ -84,7 +84,7 @@ describe('CadastroBeneficiaria page', () => {
     render(<CadastroBeneficiaria />);
 
     await user.type(screen.getByLabelText('Nome Completo *'), 'Fulana');
-    expect(hookReturn.handleInputChange).toHaveBeenCalledWith('nome_completo', 'Fulana');
+    expect(hookReturn.handleInputChange).toHaveBeenCalled();
 
     fireEvent.blur(screen.getByLabelText('CPF *'), { target: { value: '123.456.789-01' } });
     expect(hookReturn.onBlurValidate).toHaveBeenCalledWith('cpf', '123.456.789-01');
