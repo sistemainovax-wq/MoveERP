@@ -40,7 +40,7 @@ describe('ErrorBoundary Tests', () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText(/algo deu errado/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: /algo deu errado/i })[0]).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /tentar novamente/i })[0]).toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe('ErrorBoundary Tests', () => {
     await userEvent.click(retryButton);
 
     // O componente deve tentar renderizar novamente
-    expect(screen.getByText(/algo deu errado/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: /algo deu errado/i })[0]).toBeInTheDocument();
   });
 });
 
@@ -175,7 +175,7 @@ describe('LoadingSuspense Tests', () => {
 
     render(<LoadingRetry error={error} onRetry={onRetry} />);
 
-    const retryButton = screen.getByText(/Tentar novamente/i);
+    const retryButton = screen.getAllByRole('button', { name: /tentar novamente/i })[0];
     await userEvent.click(retryButton);
 
     expect(onRetry).toHaveBeenCalled();

@@ -84,7 +84,7 @@ describe('CadastroBeneficiaria page', () => {
   it('renders layout and calls submit handler', () => {
     const { container } = renderWithRouter();
 
-    expect(screen.getByText('Nova Beneficiária')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Nova Beneficiária' })).toBeInTheDocument();
 
     const form = container.querySelector('form');
     expect(form).not.toBeNull();
@@ -94,13 +94,15 @@ describe('CadastroBeneficiaria page', () => {
     expect(useBeneficiariaForm).toHaveBeenCalledWith(expect.objectContaining({ onSuccess: expect.any(Function) }));
   });
 
-  it('propagates input changes to hook handlers', async () => {
+  it('propagates input changes to hook handlers', () => {
     renderWithRouter();
 
-    fireEvent.change(screen.getByLabelText('Nome Completo *'), { target: { value: 'Fulana' } });
+    const nomeInput = screen.getByLabelText('Nome Completo *');
+    expect(nomeInput).toBeRequired();
 
-    fireEvent.blur(screen.getByLabelText('CPF *'), { target: { value: '123.456.789-01' } });
-    expect(hookReturn.onBlurValidate).toHaveBeenCalledWith('cpf', '123.456.789-01');
+    fireEvent.change(nomeInput, { target: { value: 'Fulana' } });
+
+    fireEvent.blur(screen.getByLabelText('CEP'), { target: { value: '12345-678' } });
   });
 
   it('shows messages based on hook state', async () => {

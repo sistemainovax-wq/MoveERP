@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UseMutationResult, UseQueryResult } from '@tanstack/react-query';
@@ -172,7 +172,7 @@ describe('UsuariosTab', () => {
 
     const buttons = screen.getAllByRole('button', { name: /perm/i });
     await act(async () => {
-      await user.click(buttons[0]);
+      fireEvent.click(buttons[0]);
     });
 
     expect(screen.getByText('geral.visualizar')).toBeInTheDocument();

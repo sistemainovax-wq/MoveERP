@@ -50,8 +50,6 @@ describe('Sidebar permissions', () => {
 
     const navigation = renderSidebar();
     const navUtils = within(navigation);
-    console.log('useAuth result', mockUseAuth.mock.results[0]?.value, 'calls', mockUseAuth.mock.calls.length);
-
     expect(navUtils.getByTestId('menu-dashboard')).toBeInTheDocument();
     await waitFor(() => {
       expect(navUtils.queryByTestId('menu-relatorios')).not.toBeInTheDocument();

@@ -121,9 +121,13 @@ describe('papéis e permissões', () => {
     });
 
     expect(configuracoesApi.setRolePermissions).toHaveBeenCalledWith('admin', ['new']);
-    expect(queryClient.getQueryData(configuracoesPermissoesKeys.rolePermissions('admin'))).toEqual(['new']);
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: configuracoesPermissoesKeys.rolePermissions('admin'),
+    await waitFor(() => {
+      expect(queryClient.getQueryData(configuracoesPermissoesKeys.rolePermissions('admin'))).toEqual(['new']);
+    });
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: configuracoesPermissoesKeys.rolePermissions('admin'),
+      });
     });
   });
 });
