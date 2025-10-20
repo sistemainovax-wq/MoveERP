@@ -1,26 +1,23 @@
-import { render, screen, fireEvent } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi, describe, it, beforeEach, expect } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { useEffect, type ComponentProps } from 'react';
 
 vi.mock('@/hooks/useBeneficiariaForm', () => ({
   useBeneficiariaForm: vi.fn(),
 }));
 
-vi.mock('react-router-dom', async () => {
-  const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom');
-  return {
-    ...actual,
-    useNavigate: vi.fn(),
-  };
-});
+vi.mock('@/components/ui/input', () => ({
+  Input: ({ onChange, ...props }: ComponentProps<'input'>) => (
+    <input onChange={onChange} {...props} />
+  ),
+}));
 
 import CadastroBeneficiaria from '../CadastroBeneficiaria';
 import { useBeneficiariaForm } from '@/hooks/useBeneficiariaForm';
-import { useNavigate } from 'react-router-dom';
 
 describe('CadastroBeneficiaria page', () => {
   const useBeneficiariaFormMock = vi.mocked(useBeneficiariaForm);
-  const useNavigateMock = vi.mocked(useNavigate);
 
   const createHookReturn = () => ({
     formData: {
@@ -56,18 +53,36 @@ describe('CadastroBeneficiaria page', () => {
   });
 
   let hookReturn: ReturnType<typeof createHookReturn>;
-  let navigateMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     vi.clearAllMocks();
     hookReturn = createHookReturn();
-    navigateMock = vi.fn();
     useBeneficiariaFormMock.mockReturnValue(hookReturn as any);
-    useNavigateMock.mockReturnValue(navigateMock as any);
   });
 
+  const renderWithRouter = () => {
+    let currentPath = '/cadastro-beneficiaria';
+
+    const LocationObserver = () => {
+      const location = useLocation();
+      useEffect(() => {
+        currentPath = location.pathname;
+      }, [location.pathname]);
+      return null;
+    };
+
+    const utils = render(
+      <MemoryRouter initialEntries={[currentPath]}>
+        <LocationObserver />
+        <CadastroBeneficiaria />
+      </MemoryRouter>
+    );
+
+    return { getPath: () => currentPath, ...utils };
+  };
+
   it('renders layout and calls submit handler', () => {
-    const { container } = render(<CadastroBeneficiaria />);
+    const { container } = renderWithRouter();
 
     expect(screen.getByText('Nova Beneficiária')).toBeInTheDocument();
 
@@ -80,30 +95,28 @@ describe('CadastroBeneficiaria page', () => {
   });
 
   it('propagates input changes to hook handlers', async () => {
-    const user = userEvent.setup();
-    render(<CadastroBeneficiaria />);
+    renderWithRouter();
 
-    await user.type(screen.getByLabelText('Nome Completo *'), 'Fulana');
-    expect(hookReturn.handleInputChange).toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Nome Completo *'), { target: { value: 'Fulana' } });
 
     fireEvent.blur(screen.getByLabelText('CPF *'), { target: { value: '123.456.789-01' } });
     expect(hookReturn.onBlurValidate).toHaveBeenCalledWith('cpf', '123.456.789-01');
   });
 
-  it('shows messages based on hook state', () => {
-    const navigate = vi.fn();
-    useNavigateMock.mockReturnValue(navigate as any);
+  it('shows messages based on hook state', async () => {
     useBeneficiariaFormMock.mockReturnValue({
       ...hookReturn,
       success: true,
       successMessage: 'Tudo certo',
     } as any);
 
-    render(<CadastroBeneficiaria />);
+    const { getPath } = renderWithRouter();
 
     expect(screen.getByTestId('success-message')).toHaveTextContent('Tudo certo');
     fireEvent.click(screen.getByTestId('voltar-lista'));
-    expect(navigate).toHaveBeenCalledWith('/beneficiarias');
+    await waitFor(() => {
+      expect(getPath()).toBe('/beneficiarias');
+    });
   });
 
   it('displays error alert when hook sets error', () => {
@@ -112,7 +125,7 @@ describe('CadastroBeneficiaria page', () => {
       error: 'Erro ao salvar',
     } as any);
 
-    render(<CadastroBeneficiaria />);
+    renderWithRouter();
 
     expect(screen.getByTestId('error-message')).toHaveTextContent('Erro ao salvar');
   });

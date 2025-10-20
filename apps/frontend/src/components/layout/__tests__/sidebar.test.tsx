@@ -20,7 +20,8 @@ describe('Sidebar permissions', () => {
         <Sidebar />
       </MemoryRouter>
     );
-    return screen.getAllByTestId('mobile-navigation')[0];
+    const navigations = screen.getAllByTestId('mobile-navigation');
+    return navigations[navigations.length - 1];
   };
 
   it('renders admin-only items when the user is admin', () => {
@@ -49,6 +50,7 @@ describe('Sidebar permissions', () => {
 
     const navigation = renderSidebar();
     const navUtils = within(navigation);
+    console.log('useAuth result', mockUseAuth.mock.results[0]?.value, 'calls', mockUseAuth.mock.calls.length);
 
     expect(navUtils.getByTestId('menu-dashboard')).toBeInTheDocument();
     await waitFor(() => {
