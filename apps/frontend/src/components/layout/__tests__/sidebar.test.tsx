@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '../sidebar';
@@ -26,7 +26,9 @@ describe('Sidebar permissions', () => {
   it('renders admin-only items when the user is admin', () => {
     mockUseAuth.mockReturnValue({
       user: { id: 1, nome: 'Admin', papel: 'admin' },
-      isAdmin: true
+      isAdmin: true,
+      isAuthenticated: true,
+      loading: false
     });
 
     const navigation = renderSidebar();
@@ -37,19 +39,23 @@ describe('Sidebar permissions', () => {
     expect(navUtils.getByRole('link', { name: 'Configurações' })).toBeInTheDocument();
   });
 
-  it('hides admin-only items for collaborators', () => {
+  it('hides admin-only items for colaboradores', async () => {
     mockUseAuth.mockReturnValue({
       user: { id: 2, nome: 'Colaboradora', papel: 'user' },
-      isAdmin: false
+      isAdmin: false,
+      isAuthenticated: true,
+      loading: false
     });
 
     const navigation = renderSidebar();
     const navUtils = within(navigation);
 
     expect(navUtils.getByTestId('menu-dashboard')).toBeInTheDocument();
-    expect(navUtils.queryByTestId('menu-relatorios')).not.toBeInTheDocument();
-    expect(navUtils.queryByRole('link', { name: 'Analytics' })).not.toBeInTheDocument();
-    expect(navUtils.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(navUtils.queryByTestId('menu-relatorios')).not.toBeInTheDocument();
+      expect(navUtils.queryByRole('link', { name: 'Analytics' })).not.toBeInTheDocument();
+      expect(navUtils.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument();
+    });
     expect(navUtils.getByText('Feed')).toBeInTheDocument();
     expect(navUtils.queryByText('Novo Cadastro')).not.toBeInTheDocument();
   });

@@ -865,6 +865,9 @@ router.post('/export/:id', authenticateToken, requireGestor, async (req, res): P
     });
 
     res.setHeader('Content-Type', report.mimeType);
+    if (report.contentEncoding) {
+      res.setHeader('Content-Encoding', report.contentEncoding);
+    }
     res.setHeader('Content-Disposition', `attachment; filename="${report.fileName}"`);
     res.send(report.data);
   } catch (error) {

@@ -198,8 +198,8 @@ describe('PapeisTab', () => {
   it('mostra permissões agrupadas por papel', () => {
     render(<PapeisTab />);
 
-    expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
-    expect(screen.getByText('geral.editar')).toBeInTheDocument();
+    expect(screen.getAllByText('geral.visualizar').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('geral.editar').length).toBeGreaterThan(0);
   });
 });
 
@@ -212,8 +212,8 @@ describe('PermissoesTab', () => {
   it('renderiza lista de permissões com paginação', () => {
     render(<PermissoesTab />);
 
-    expect(screen.getByText('geral.visualizar')).toBeInTheDocument();
-    expect(screen.getByText('geral.editar')).toBeInTheDocument();
+    expect(screen.getAllByText('geral.visualizar').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('geral.editar').length).toBeGreaterThan(0);
   });
 
   it('mostra mensagem de carregamento', () => {

@@ -84,6 +84,7 @@ interface PlanoAcaoApi {
 
 interface PlanoAcaoExtraObservacoes {
   titulo?: string;
+  objetivo_geral?: string;
   situacao_atual?: string;
   resultados_esperados?: string;
   equipe_envolvida?: string;
@@ -93,9 +94,11 @@ interface PlanoAcaoExtraObservacoes {
   indicadores_gerais?: string;
   frequencia_monitoramento?: PlanoAcao['frequencia_monitoramento'];
   data_elaboracao?: string;
+  data_inicio?: string;
   data_prevista_conclusao?: string;
   revisao_necessaria?: boolean;
   data_proxima_revisao?: string;
+  profissional_responsavel?: string;
   itens_detalhes?: Array<Partial<Acao> & { id?: number; ordem?: number }>;
 }
 

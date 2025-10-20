@@ -33,7 +33,14 @@ const runtimeEnv = resolveRuntimeEnv();
 const isBrowser = typeof window !== 'undefined';
 
 class Logger {
-  private isDevelopment = Boolean(runtimeEnv?.DEV ?? runtimeEnv?.MODE === 'development' ?? (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development'));
+  private isDevelopment =
+    (typeof runtimeEnv?.DEV === 'boolean'
+      ? runtimeEnv.DEV
+      : typeof runtimeEnv?.DEV === 'string'
+        ? runtimeEnv.DEV.toLowerCase() === 'true'
+        : false)
+    || runtimeEnv?.MODE === 'development'
+    || (typeof process !== 'undefined' && process.env?.NODE_ENV === 'development');
   private apiUrl = (runtimeEnv?.VITE_API_BASE_URL as string | undefined)
     || (runtimeEnv?.VITE_API_URL as string | undefined)
     || (typeof process !== 'undefined' ? process.env?.VITE_API_BASE_URL || process.env?.VITE_API_URL : undefined);

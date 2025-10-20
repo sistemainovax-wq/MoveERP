@@ -31,16 +31,44 @@ describe('OficinasNew page', () => {
     (oficinasHooks.useDeleteOficina as unknown as Mock).mockReturnValue({ mutate: vi.fn() });
     (oficinasHooks.useOficinaResumo as unknown as Mock).mockReturnValue({ data: { success: true, data: null }, isLoading: false, isError: false });
 
-    (useQuery as unknown as Mock).mockReturnValue({ data: { success: true, data: [] } });
+    (useQuery as unknown as Mock).mockImplementation((options: any) => {
+      const key = Array.isArray(options?.queryKey) ? options.queryKey[0] : undefined;
+      if (key === 'oficinas') {
+        return {
+          data: { success: true, data: [] },
+          isLoading: false,
+          isRefetching: false,
+          isError: false,
+          error: null,
+        };
+      }
+      if (key === 'projetos') {
+        return {
+          data: { success: true, data: [] },
+          isLoading: false,
+          isError: false,
+          error: null,
+        };
+      }
+      return { data: { success: true, data: [] } };
+    });
   });
 
   it('renders loading placeholders while fetching', () => {
-    (oficinasHooks.useOficinas as unknown as Mock).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-      isRefetching: false,
-      isError: false,
-    });
+    (useQuery as unknown as Mock)
+      .mockImplementationOnce(() => ({
+        data: undefined,
+        isLoading: true,
+        isRefetching: false,
+        isError: false,
+        error: null,
+      }))
+      .mockImplementationOnce(() => ({
+        data: { success: true, data: [] },
+        isLoading: false,
+        isError: false,
+        error: null,
+      }));
 
     const { container } = render(
       <MemoryRouter>
@@ -51,14 +79,21 @@ describe('OficinasNew page', () => {
     expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0);
   });
 
-  it('shows error alert when loading fails', () => {
-    (oficinasHooks.useOficinas as unknown as Mock).mockReturnValue({
-      data: { success: true, data: [] },
-      isLoading: false,
-      isError: true,
-      error: new Error('Erro de rede'),
-      isRefetching: false,
-    });
+  it('shows error alert when loading fails', async () => {
+    (useQuery as unknown as Mock)
+      .mockImplementationOnce(() => ({
+        data: undefined,
+        isLoading: false,
+        isError: true,
+        isRefetching: false,
+        error: new Error('Erro de rede'),
+      }))
+      .mockImplementationOnce(() => ({
+        data: { success: true, data: [] },
+        isLoading: false,
+        isError: false,
+        error: null,
+      }));
 
     render(
       <MemoryRouter>
@@ -66,8 +101,7 @@ describe('OficinasNew page', () => {
       </MemoryRouter>
     );
 
-    const alert = screen.getByTestId('oficinas-error');
-    expect(alert).toBeInTheDocument();
+    const alert = await screen.findByTestId('oficinas-error');
     expect(alert).toHaveTextContent('Erro de rede');
   });
 });

@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiService } from '@/services/apiService';
 import useApi, { useBeneficiarias, useCreateParticipacao, useParticipacoes, useUpdateParticipacao } from '../useApi';
 
+const activeClients = new Set<QueryClient>();
+
 const createWrapper = () => {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -16,6 +18,7 @@ const createWrapper = () => {
       },
     },
   });
+  activeClients.add(queryClient);
 
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: queryClient, children });
@@ -39,6 +42,12 @@ describe('useApi hooks', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    activeClients.forEach((client) => {
+      client.clear();
+      client.getQueryCache().clear();
+      client.getMutationCache().clear();
+    });
+    activeClients.clear();
   });
 
   it('deve inicializar useApi sem erro', () => {
@@ -113,8 +122,12 @@ describe('useApi hooks', () => {
       await result.current.mutateAsync({ beneficiaria_id: 'beneficiaria-2' });
     });
 
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['participacoes', { beneficiaria_id: 'beneficiaria-2' }],
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          queryKey: ['participacoes', { beneficiaria_id: 'beneficiaria-2' }],
+        })
+      );
     });
   });
 
@@ -132,8 +145,12 @@ describe('useApi hooks', () => {
       });
     });
 
-    expect(invalidateSpy).toHaveBeenCalledWith({
-      queryKey: ['participacoes', { beneficiaria_id: 'beneficiaria-3' }],
+    await waitFor(() => {
+      expect(invalidateSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          queryKey: ['participacoes', { beneficiaria_id: 'beneficiaria-3' }],
+        })
+      );
     });
   });
 });

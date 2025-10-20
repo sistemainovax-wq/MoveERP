@@ -23,13 +23,35 @@ interface ReportOptions {
 export class RelatorioService {
   constructor(private queueService?: QueueService) {}
 
-  private async getCacheKey(template: string, filters: Record<string, any> = {}) {
-    const filterHash = Object.entries(filters)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([k, v]) => `${k}:${v}`)
-      .join('|');
-    
-    return `report:${template}:${filterHash}`;
+  private sortFilters(value: any): any {
+    if (Array.isArray(value)) {
+      return value.map((item) => this.sortFilters(item));
+    }
+
+    if (value && typeof value === 'object') {
+      return Object.keys(value)
+        .sort()
+        .reduce<Record<string, any>>((acc, key) => {
+          acc[key] = this.sortFilters((value as Record<string, any>)[key]);
+          return acc;
+        }, {});
+    }
+
+    return value;
+  }
+
+  private async getCacheKey(
+    template: string,
+    filters: Record<string, any> = {},
+    format: 'pdf' | 'excel' | 'csv' = 'pdf',
+    shouldCompress = false
+  ) {
+    const normalizedFilters = this.sortFilters(filters ?? {});
+    const filterHash = JSON.stringify(normalizedFilters);
+    const normalizedFormat = String(format || 'pdf').toLowerCase();
+    const compressFlag = shouldCompress ? 'compress' : 'plain';
+
+    return `report:${template}:format:${normalizedFormat}:${compressFlag}:filters:${filterHash}`;
   }
 
   async generateReport(options: ReportOptions): Promise<GeneratedReport> {
@@ -44,7 +66,7 @@ export class RelatorioService {
     try {
       // Verificar cache
       const normalizedTemplate = String(template || '').toLowerCase();
-      const cacheKey = await this.getCacheKey(normalizedTemplate, filters);
+      const cacheKey = await this.getCacheKey(normalizedTemplate, filters, format, shouldCompress);
       const cached = await redis.get(cacheKey);
       
       if (cached) {

@@ -9,6 +9,7 @@ export interface CompressibleFile {
   mimeType: string;
   fileName: string;
   compressed?: boolean;
+  contentEncoding?: string;
   compression?: {
     algorithm: string;
     ratio: number;
@@ -39,6 +40,7 @@ export async function compress(file: CompressibleFile): Promise<CompressibleFile
     data: compressedData,
     size: compressedData.byteLength,
     compressed: true,
+    contentEncoding: 'gzip',
     compression: {
       algorithm: 'gzip',
       ratio: Number((compressedData.byteLength / file.size).toFixed(4)),

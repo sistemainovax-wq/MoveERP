@@ -456,12 +456,17 @@ export default function VisaoHolistica() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="nova">Criar nova avaliação</SelectItem>
-                    {visoes.map((registro) => (
-                      <SelectItem key={registro.id} value={String(registro.id)}>
-                        {formatDate(registro.created_at ?? '') || `Registro #${registro.id}`}
-                        {registro.created_by_name ? ` • ${registro.created_by_name}` : ''}
-                      </SelectItem>
-                    ))}
+                    {visoes.map((registro) => {
+                      const createdAtLabel = registro.created_at
+                        ? formatDate(registro.created_at, 'DD/MM/YYYY')
+                        : `Registro #${registro.id}`;
+                      return (
+                        <SelectItem key={registro.id} value={String(registro.id)}>
+                          {createdAtLabel}
+                          {registro.created_by_name ? ` • ${registro.created_by_name}` : ''}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>
@@ -476,7 +481,10 @@ export default function VisaoHolistica() {
               )}
               {visaoSelecionada && (
                 <div className="text-sm text-muted-foreground">
-                  Última atualização em {formatDate(visaoSelecionada.created_at ?? '') || 'data desconhecida'}
+                  Última atualização em{' '}
+                  {visaoSelecionada.created_at
+                    ? formatDate(visaoSelecionada.created_at, 'DD/MM/YYYY')
+                    : 'data desconhecida'}
                   {visaoSelecionada.created_by_name ? ` por ${visaoSelecionada.created_by_name}` : ''}
                 </div>
               )}

@@ -12,24 +12,17 @@ jest.mock('pg', () => ({
   Pool: jest.fn(() => mockPool)
 }));
 
-// Mock do Winston logger
-jest.mock('./services/logger', () => ({
-  logger: {
-    info: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn()
-  },
-  loggerService: {
-    info: jest.fn(),
-    error: jest.fn(),
-    warn: jest.fn(),
-    debug: jest.fn(),
-    audit: jest.fn(),
-    performance: jest.fn(),
-    request: jest.fn()
-  }
-}));
+// Mock do Winston logger preservando funções utilitárias reais
+jest.mock('./services/logger', () => {
+  const actual = jest.requireActual('./services/logger');
+
+  actual.logger.info = jest.fn();
+  actual.logger.error = jest.fn();
+  actual.logger.warn = jest.fn();
+  actual.logger.debug = jest.fn();
+
+  return actual;
+});
 
 // Setup global test variables
 process.env.NODE_ENV = 'test';

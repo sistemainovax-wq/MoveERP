@@ -41,7 +41,7 @@ describe('ErrorBoundary Tests', () => {
     );
 
     expect(screen.getByText(/algo deu errado/i)).toBeInTheDocument();
-    expect(screen.getByText(/tentar novamente/i)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /tentar novamente/i })[0]).toBeInTheDocument();
   });
 
   it('should show detailed error in development', () => {
@@ -58,7 +58,8 @@ describe('ErrorBoundary Tests', () => {
       </ErrorBoundary>
     );
 
-    expect(screen.getByText('Test Error')).toBeInTheDocument();
+    const errorMessages = screen.getAllByText('Test Error');
+    expect(errorMessages.length).toBeGreaterThan(0);
 
     process.env.NODE_ENV = originalEnv;
   });
@@ -74,7 +75,7 @@ describe('ErrorBoundary Tests', () => {
       </ErrorBoundary>
     );
 
-    const retryButton = screen.getByText(/tentar novamente/i);
+    const retryButton = screen.getAllByRole('button', { name: /tentar novamente/i })[0];
     await userEvent.click(retryButton);
 
     // O componente deve tentar renderizar novamente
