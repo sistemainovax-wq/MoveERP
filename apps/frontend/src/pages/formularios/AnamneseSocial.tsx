@@ -54,6 +54,35 @@ interface AnamneseSocialData {
   responsavel_preenchimento: string;
 }
 
+const createInitialAnamneseData = (beneficiariaId: number): Partial<AnamneseSocialData> => ({
+  beneficiaria_id: beneficiariaId,
+  composicao_familiar: '',
+  situacao_habitacional: '',
+  tipo_moradia: '',
+  condicoes_moradia: '',
+  renda_familiar_total: undefined,
+  fonte_renda: '',
+  beneficios_sociais: [],
+  gastos_principais: '',
+  condicao_saude_geral: '',
+  problemas_saude: '',
+  uso_medicamentos: false,
+  medicamentos_uso: '',
+  acompanhamento_medico: false,
+  nivel_escolaridade: '',
+  desejo_capacitacao: '',
+  areas_interesse: [],
+  rede_apoio: '',
+  participacao_comunitaria: '',
+  violencias_enfrentadas: '',
+  expectativas_programa: '',
+  objetivos_pessoais: '',
+  disponibilidade_participacao: '',
+  observacoes: '',
+  data_preenchimento: new Date().toISOString(),
+  responsavel_preenchimento: 'Usuário Logado'
+});
+
 export default function AnamneseSocial() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
